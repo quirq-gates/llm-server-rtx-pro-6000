@@ -12,7 +12,8 @@
 #   Sampler           : every second records running / waiting requests, KV-cache use, GPU load.
 #
 # Usage:  run_perf.sh [quick]
-#   env: MODEL (served name), TOKENIZER (host path), IMAGE (vLLM image), EXTRA_BODY (JSON)
+#   env: MODEL (served name), TOKENIZER (host path), IMAGE (vLLM image), EXTRA_BODY (JSON),
+#        CTX_LENS_OVERRIDE (space-separated prompt lengths for test 2, for models with a shorter context)
 set -euo pipefail
 
 MODEL=${MODEL:-qwen4-35b-a3b}
@@ -29,6 +30,7 @@ if [ "$QUICK" = quick ]; then
 else
   USERS_C=(1 2 4 8 16 32 64 128 256 512)
   CTX_LENS=(1024 8192 32768 131072 262144 524288 1000000)
+  [ -n "${CTX_LENS_OVERRIDE:-}" ] && read -ra CTX_LENS <<<"$CTX_LENS_OVERRIDE"
   LONG_C=(1 4 16 32 64 128)
 fi
 

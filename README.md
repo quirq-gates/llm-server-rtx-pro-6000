@@ -4,7 +4,9 @@ Setup, serving configs, usage monitoring and a speed/capacity benchmark for runn
 LLMs with [vLLM](https://github.com/vllm-project/vllm) on a single NVIDIA RTX PRO 6000 Blackwell
 (96 GB) cloud VM.
 
-![Benchmark charts: Qwen4-35B-A3B speed, latency and capacity](docs/benchmark-qwen4-35b-a3b.png)
+![Benchmark charts: Qwen4-35B-A3B and gpt-oss-120b speed, latency and capacity](docs/benchmark-qwen4-35b-a3b.png)
+
+Live dashboard: [llm-benchmark-dashboard](https://llm-benchmark-dashboard-roan.vercel.app/) ([source](https://github.com/quirq-ai/llm-benchmark-dashboard)).
 
 ## Key findings (Qwen4-35B-A3B, BF16, thinking off)
 
@@ -24,6 +26,25 @@ cap, 39 short chats (about 19K tokens of text in total) fill 99.6% of the cache,
 about 26 blocks however short it is: the cache fills with reserved blocks long before it fills
 with text. Past the cap, extra users wait in line: median time to first token goes from 0.2 s at 32 users to
 58 s at 512. Tuning this (e.g. prefix-caching or block-size settings) is an open next step.
+
+## Key findings (gpt-oss-120b, MXFP4, reasoning effort low)
+
+Same benchmark, same steps and seeds. gpt-oss-120b supports at most 131,072 tokens, so the prompt-length
+test stops at 130,816 tokens in + 256 out (`CTX_LENS_OVERRIDE="1024 8192 32768 130816"`).
+
+| | |
+|---|---|
+| Speed for one user | **~184 tokens/s** (no speculative decoding) |
+| Time to first token, one user | **~42 ms** for a short prompt, **1.7 s** at 32K tokens, **12.7 s** at 131K tokens |
+| Prompt reading (prefill) | **~10–24K tokens/s**, falling at the longest prompts |
+| Requests processed at once | **no cap reached** with short chats (511 running at 512 users, cache 72% full); **11** with 32K-token prompts |
+| Total output | **4,483 tokens/s** at 512 users and still rising (short chats); **~190 tokens/s** with 32K-token prompts |
+| Failed requests | **0** across 3,624 requests |
+
+gpt-oss uses 64-token cache blocks, so short chats hold little cache each and all 512 users run at once,
+each more slowly (14 tokens/s at 512). Its cache is small, though (about 343K tokens at
+`--gpu-memory-utilization 0.90`), so only 11 long documents of 32K tokens fit at once. Results:
+[`benchmarks/perf/results/gpt-oss-120b/`](benchmarks/perf/results/gpt-oss-120b/).
 
 Full numbers: [`benchmarks/perf/results/`](benchmarks/perf/results/) (raw `vllm bench serve` JSON
 and logs, tidy CSVs in `summary/`, and the vLLM startup lines on the KV-cache layout in
@@ -144,7 +165,7 @@ benchmarks/perf/run_perf.sh            # full run, ~30 min
 python3 benchmarks/perf/analyze.py benchmarks/perf/results/<model>/<timestamp>
 ```
 
-For another model: `MODEL=gpt-oss-120b TOKENIZER=/data/models/gpt-oss-120b IMAGE=vllm/vllm-openai:latest
+For another model: `MODEL=gpt-oss-120b TOKENIZER=/data/models/gpt-oss-120b IMAGE=vllm/vllm-openai:latest CTX_LENS_OVERRIDE="1024 8192 32768 130816"
 EXTRA_BODY='{"reasoning_effort":"low"}' benchmarks/perf/run_perf.sh`.
 
 Three tests, with server state (running / waiting requests, KV-cache use, GPU load) sampled every second:
