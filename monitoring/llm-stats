@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""Summarize vLLM's built-in /metrics: request counts, tokens, latency percentiles.
+Usage: llm-stats [url]   (default http://127.0.0.1:8000/metrics). Counters reset when the server restarts."""
+import sys, re, urllib.request, collections
+url = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000/metrics"
+text = urllib.request.urlopen(url, timeout=10).read().decode()
+val = collections.defaultdict(float); buckets = collections.defaultdict(list); model = "?"
+for line in text.splitlines():
+    if not line.startswith("vllm:"): continue
+    m = re.match(r'(vllm:[a-z0-9_]+)\{(.*)\}\s+(\S+)', line)
+    if not m: continue
+    name, labels, v = m.group(1), m.group(2), float(m.group(3))
+    mm = re.search(r'model_name="([^"]+)"', labels); model = mm.group(1) if mm else model
+    if name.endswith("_bucket"):
+        le = re.search(r'le="([^"]+)"', labels).group(1)
+        buckets[name[:-7]].append((float("inf") if le == "+Inf" else float(le), v))
+    else:
+        val[name] += v
+def pct(h, p):
+    b = sorted(buckets[h]); total = b[-1][1] if b else 0
+    if not total: return None
+    prev_le, prev_c = 0.0, 0.0
+    for le, c in b:
+        if c >= p * total:
+            if le == float("inf"): return f">{prev_le:g}"
+            if prev_le == 0.0: return f"<{le:g}"
+            return prev_le + (le - prev_le) * ((p * total - prev_c) / max(c - prev_c, 1e-9))
+        prev_le, prev_c = le, c
+def fmt(x):
+    if x is None: return "-"
+    if isinstance(x, str):  # bound only: "<0.3" / ">60"
+        v = float(x[1:]); return x[0] + (f"{v*1000:g} ms" if v < 1 else f"{v:g} s")
+    return f"{x*1000:.0f} ms" if x < 1 else f"{x:.2f} s"
+n = val["vllm:e2e_request_latency_seconds_count"]
+print(f"model: {model}   requests: {n:.0f}   running now: {val['vllm:num_requests_running']:.0f}   waiting: {val['vllm:num_requests_waiting']:.0f}")
+print(f"tokens: {val['vllm:prompt_tokens_total']:,.0f} prompt, {val['vllm:generation_tokens_total']:,.0f} generated")
+if n:
+    print(f"avg per request: {val['vllm:prompt_tokens_total']/n:,.0f} prompt tok, {val['vllm:generation_tokens_total']/n:,.0f} generated tok, "
+          f"{val['vllm:e2e_request_latency_seconds_sum']/n:.2f} s total")
+    dec_t = val["vllm:request_decode_time_seconds_sum"]
+    if dec_t: print(f"avg generation speed per request: {val['vllm:generation_tokens_total']/dec_t:,.0f} tok/s")
+print(f"\n{'metric':34}{'p50':>10}{'p90':>10}{'p99':>10}")
+for h, label in [("vllm:time_to_first_token_seconds", "time to first token"),
+                 ("vllm:inter_token_latency_seconds", "time between tokens"),
+                 ("vllm:e2e_request_latency_seconds", "total request time"),
+                 ("vllm:request_queue_time_seconds", "waiting in queue"),
+                 ("vllm:request_prefill_time_seconds", "prompt processing (prefill)"),
+                 ("vllm:request_decode_time_seconds", "generation (decode)")]:
+    print(f"{label:34}" + "".join(f"{fmt(pct(h, p)):>10}" for p in (0.5, 0.9, 0.99)))

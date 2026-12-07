@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Hourly snapshot of vLLM usage, stored under /data/metrics/.
+
+Reads vLLM's built-in /metrics endpoint, works out what happened since the
+previous snapshot (requests, tokens, speed, latency percentiles), and appends:
+  /data/metrics/llm-stats.jsonl  one JSON object per run (for scripts / pandas)
+  /data/metrics/llm-stats.log    the same as a readable line
+Counters reset when the server restarts or you switch models; that is detected
+and the snapshot then counts everything since the restart.
+Latency values are estimated from vLLM histogram buckets; "<0.3" means
+"under 0.3 s" (smallest bucket), so no finer value is known.
+Run by the systemd timer llm-stats-snapshot.timer (hourly).
+"""
+import json, os, re, sys, urllib.request, collections, datetime
+
+URL = os.environ.get("LLM_METRICS_URL", "http://127.0.0.1:8000/metrics")
+OUT = os.environ.get("LLM_METRICS_DIR", "/data/metrics")
+STATE = os.path.join(OUT, ".last-snapshot.json")
+HISTS = {
+    "ttft": "vllm:time_to_first_token_seconds",
+    "inter_token": "vllm:inter_token_latency_seconds",
+    "e2e": "vllm:e2e_request_latency_seconds",
+    "queue": "vllm:request_queue_time_seconds",
+    "prefill": "vllm:request_prefill_time_seconds",
+    "decode": "vllm:request_decode_time_seconds",
+}
+COUNTERS = ["vllm:prompt_tokens_total", "vllm:generation_tokens_total",
+            "vllm:e2e_request_latency_seconds_count", "vllm:request_decode_time_seconds_sum",
+            "vllm:e2e_request_latency_seconds_sum"]
+
+
+def scrape():
+    text = urllib.request.urlopen(URL, timeout=10).read().decode()
+    vals = collections.defaultdict(float); buckets = collections.defaultdict(dict)
+    finished = collections.defaultdict(float); model = None
+    for line in text.splitlines():
+        m = re.match(r'(vllm:[a-z0-9_]+)\{(.*)\}\s+(\S+)', line)
+        if not m:
+            continue
+        name, labels, v = m.group(1), m.group(2), float(m.group(3))
+        mm = re.search(r'model_name="([^"]+)"', labels)
+        if mm:
+            model = mm.group(1)
+        if name.endswith("_bucket"):
+            le = re.search(r'le="([^"]+)"', labels).group(1)
+            buckets[name[:-7]][le] = buckets[name[:-7]].get(le, 0) + v
+        elif name == "vllm:request_success_total":
+            finished[re.search(r'finished_reason="([^"]+)"', labels).group(1)] += v
+        else:
+            vals[name] += v
+    return {"model": model, "vals": dict(vals), "buckets": {k: dict(b) for k, b in buckets.items()},
+            "finished": dict(finished)}
+
+
+def diff(cur, prev):
+    """What happened since prev. If counters went down, the server restarted: use cur as-is."""
+    restarted = (prev is None or prev.get("model") != cur["model"]
+                 or cur["vals"].get("vllm:e2e_request_latency_seconds_count", 0)
+                 < prev["vals"].get("vllm:e2e_request_latency_seconds_count", 0))
+    if restarted:
+        return cur, True
+    d = {"model": cur["model"],
+         "vals": {k: v - prev["vals"].get(k, 0) for k, v in cur["vals"].items()},
+         "finished": {k: v - prev["finished"].get(k, 0) for k, v in cur["finished"].items()},
+         "buckets": {h: {le: c - prev["buckets"].get(h, {}).get(le, 0) for le, c in b.items()}
+                     for h, b in cur["buckets"].items()}}
+    return d, False
+
+
+def pct(b, p):
+    pts = sorted(((float("inf") if le == "+Inf" else float(le)), c) for le, c in b.items())
+    total = pts[-1][1] if pts else 0
+    if total <= 0:
+        return None
+    prev_le, prev_c = 0.0, 0.0
+    for le, c in pts:
+        if c >= p * total:
+            if le == float("inf"):
+                return f">{prev_le:g}"          # above the largest bucket: only a lower bound is known
+            if prev_le == 0.0:
+                return f"<{le:g}"               # inside the smallest bucket: only an upper bound is known
+            return round(prev_le + (le - prev_le) * ((p * total - prev_c) / max(c - prev_c, 1e-9)), 4)
+        prev_le, prev_c = le, c
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    now = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+    try:
+        cur = scrape()
+    except Exception as e:  # server stopped / switching models
+        rec = {"time": now, "status": "down", "error": str(e)[:200]}
+        line = f"{now}  server down ({rec['error']})"
+    else:
+        prev = None
+        if os.path.exists(STATE):
+            with open(STATE) as f:
+                prev = json.load(f)
+        d, restarted = diff(cur, prev)
+        v = d["vals"]; n = v.get("vllm:e2e_request_latency_seconds_count", 0)
+        gen = v.get("vllm:generation_tokens_total", 0); dec_t = v.get("vllm:request_decode_time_seconds_sum", 0)
+        rec = {
+            "time": now, "status": "up", "model": cur["model"],
+            "period": "since server start" if restarted else "since last snapshot",
+            "requests": int(n),
+            "finished": {k: int(x) for k, x in d["finished"].items() if x},
+            "prompt_tokens": int(v.get("vllm:prompt_tokens_total", 0)),
+            "generated_tokens": int(gen),
+            "avg_request_seconds": round(v.get("vllm:e2e_request_latency_seconds_sum", 0) / n, 3) if n else None,
+            "avg_gen_tok_per_s_per_request": round(gen / dec_t, 1) if dec_t else None,
+            "latency_seconds": {k: {f"p{int(p*100)}": pct(d["buckets"].get(h, {}), p) for p in (0.5, 0.9, 0.99)}
+                                for k, h in HISTS.items()},
+        }
+        with open(STATE + ".tmp", "w") as f:
+            json.dump(cur, f)
+        os.replace(STATE + ".tmp", STATE)
+        L = rec["latency_seconds"]
+        sec = lambda x: "-" if x is None else (f"{x}s" if isinstance(x, str) else f"{x:g}s")
+        line = f"{now}  {rec['model']}  no requests" if not rec["requests"] else (f"{now}  {rec['model']}  req={rec['requests']}  prompt_tok={rec['prompt_tokens']:,}  "
+                f"gen_tok={rec['generated_tokens']:,}  speed={rec['avg_gen_tok_per_s_per_request']} tok/s  "
+                f"ttft_p50={sec(L['ttft']['p50'])} p90={sec(L['ttft']['p90'])}  "
+                f"e2e_p50={sec(L['e2e']['p50'])} p90={sec(L['e2e']['p90'])}"
+                + ("  [counters reset: since server start]" if restarted and prev else ""))
+    with open(os.path.join(OUT, "llm-stats.jsonl"), "a") as f:
+        f.write(json.dumps(rec) + "\n")
+    with open(os.path.join(OUT, "llm-stats.log"), "a") as f:
+        f.write(line + "\n")
+    print(line)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

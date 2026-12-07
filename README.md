@@ -1,0 +1,157 @@
+# Self-hosted LLM serving on one RTX PRO 6000 (96 GB)
+
+Setup, serving configs, usage monitoring and a speed/capacity benchmark for running open-weight
+LLMs with [vLLM](https://github.com/vllm-project/vllm) on a single NVIDIA RTX PRO 6000 Blackwell
+(96 GB) cloud VM.
+
+![Benchmark charts: Qwen4-35B-A3B speed, latency and capacity](docs/benchmark-qwen4-35b-a3b.png)
+
+## Key findings (Qwen4-35B-A3B, BF16, thinking off)
+
+| | |
+|---|---|
+| Speed for one user | **~195 tokens/s** (real chats; speculative decoding keeps ~2.5 tokens per step) |
+| Time to first token, one user | **~40 ms** for a short prompt, **1.3 s** at 32K tokens, **54 s** at 1M tokens |
+| Prompt reading (prefill) | **~17–27K tokens/s** at every length up to 1M |
+| Requests processed at once | **39** for short chats, **24** with 32K-token prompts; the rest queue |
+| Total output, fully loaded | **~1,500 tokens/s** (short chats), **~330 tokens/s** (32K-token prompts) |
+| Failed requests | **0** across 3,630 requests, up to 512 simultaneous users |
+
+**The concurrency cap is a cache-layout limit, not a GPU limit.** Qwen4 mixes linear attention
+(Gated DeltaNet) with sparse attention, so vLLM sets the KV-cache block size to 2,176 tokens to make
+both kinds of state share one page size. Every request reserves at least one block in each of 7 cache
+groups however short it is, so the cache fills with reserved blocks (99.6% use) long before it fills
+with text. Past the cap, extra users wait in line: median time to first token goes from 0.2 s at 32 users to
+58 s at 512. Tuning this (e.g. prefix-caching or block-size settings) is an open next step.
+
+Full numbers: [`benchmarks/perf/results/`](benchmarks/perf/results/) (raw `vllm bench serve` JSON
+and logs, plus tidy CSVs in `summary/`).
+
+## Hardware
+
+| Component | |
+|---|---|
+| GPU | 1× NVIDIA RTX PRO 6000 Blackwell Server Edition, 96 GB, 600 W, sm_120 |
+| CPU | AMD EPYC 9B45, 24 cores / 48 threads |
+| RAM | 176 GiB |
+| Disks | 200 GB NVMe boot disk, 1 TB NVMe data disk mounted at `/data` |
+| OS | Debian 12, NVIDIA driver 620.70, CUDA 13.5 toolkit |
+
+## Repository layout
+
+```
+services/
+  gpt-oss-120b/compose.yaml     vLLM serving openai/gpt-oss-120b (MXFP4, 131K context)
+  qwen4-35b-a3b/compose.yaml    vLLM serving Qwen/Qwen4-35B-A3B (BF16, 1M context)
+monitoring/
+  llm-stats                     prints request counts, tokens and latency percentiles from vLLM /metrics
+  llm-stats-snapshot            hourly snapshot of the same, appended to /data/metrics/
+  systemd/                      the hourly timer for llm-stats-snapshot
+benchmarks/perf/
+  run_perf.sh                   speed / latency / capacity benchmark (vllm bench serve)
+  analyze.py                    turns a results folder into summary CSVs
+  dashboard/index.html          the chart page (for a Claude "Data" dashboard)
+  preview/render.py             renders that page locally to PNG with Playwright
+  results/                      raw and summarized results
+docs/                           images used in this README
+```
+
+Paths in the scripts assume models in `/data/models/`, these files in `/data/`, and the API on
+`127.0.0.1:8000`; adjust them for your machine.
+
+## 1. Machine setup
+
+```bash
+# Docker Engine + Compose (official repo)
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian bookworm stable" \
+  | sudo tee /etc/apt/sources.list.d/docker.list
+sudo apt-get update && sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+
+# NVIDIA Container Toolkit, so containers can use the GPU
+curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey | sudo gpg --dearmor -o /usr/share/keyrings/nvidia-container-toolkit-keyring.gpg
+curl -fsSL https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list \
+  | sed 's#deb https://#deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg] https://#g' \
+  | sudo tee /etc/apt/sources.list.d/nvidia-container-toolkit.list
+sudo apt-get update && sudo apt-get install -y nvidia-container-toolkit
+sudo nvidia-ctk runtime configure --runtime=docker && sudo systemctl restart docker
+docker run --rm --gpus all ubuntu nvidia-smi -L     # should list the GPU
+
+# CUDA toolkit (only needed to compile CUDA code, e.g. flash-attention; the driver is already installed)
+curl -fsSLO https://developer.download.nvidia.com/compute/cuda/repos/debian12/x86_64/cuda-keyring_1.1-1_all.deb
+sudo dpkg -i cuda-keyring_1.1-1_all.deb && sudo apt-get update && sudo apt-get install -y cuda-toolkit-13-5
+echo 'export PATH=/usr/local/cuda/bin:$PATH' | sudo tee /etc/profile.d/cuda.sh
+```
+
+## 2. Download models
+
+```bash
+python3 -m venv /data/tools/hf-venv && /data/tools/hf-venv/bin/pip install huggingface_hub
+/data/tools/hf-venv/bin/hf download openai/gpt-oss-120b --local-dir /data/models/gpt-oss-120b \
+  --exclude "original/*" --exclude "metal/*"                                   # ~61 GB
+/data/tools/hf-venv/bin/hf download Qwen/Qwen4-35B-A3B --local-dir /data/models/Qwen4-35B-A3B   # ~106 GB
+```
+
+## 3. Serve
+
+Only one model fits on the GPU at a time, and both use port 8000.
+
+```bash
+docker compose -f services/qwen4-35b-a3b/compose.yaml up -d      # ~5 min to load
+docker compose -f services/qwen4-35b-a3b/compose.yaml down
+docker compose -f services/gpt-oss-120b/compose.yaml up -d       # ~2 min to load
+```
+
+| | gpt-oss-120b | Qwen4-35B-A3B |
+|---|---|---|
+| Weights | ~61 GB, MXFP4 as released | ~106 GB BF16: 72.7 GB on GPU + 41 GB n-gram table in RAM |
+| Context | 131,072 | 1,048,576 |
+| vLLM image | `vllm/vllm-openai:latest` | `vllm/vllm-openai:qwen4` (early support build) |
+| Notes | | needs `--trust-remote-code`; NVFP4 KV cache; MTP speculative decoding; `reasoning_effort` none/low/high/xhigh |
+
+The API is OpenAI-compatible and bound to localhost. Reach it from another machine with an SSH tunnel:
+
+```bash
+ssh -N -L 8000:127.0.0.1:8000 <user>@<server>
+curl http://localhost:8000/v1/chat/completions -H "Content-Type: application/json" \
+  -d '{"model":"qwen4-35b-a3b","messages":[{"role":"user","content":"Hello"}],"reasoning_effort":"none"}'
+```
+
+## 4. Usage monitoring
+
+```bash
+monitoring/llm-stats          # totals and p50/p90/p99 latency since the server started
+```
+
+`llm-stats-snapshot` runs hourly (systemd timer in `monitoring/systemd/`) and appends what happened in
+that hour (requests, tokens, speed, latency percentiles) to `/data/metrics/llm-stats.jsonl` and a
+readable `llm-stats.log`. It handles server restarts and model switches. vLLM's histograms have a
+smallest bucket of 0.3 s for queue / prefill / end-to-end time, so values below that are stored as
+`"<0.3"` rather than a made-up exact number.
+
+## 5. Benchmark
+
+```bash
+# ShareGPT conversations, used for the realistic multi-user test
+/data/tools/hf-venv/bin/hf download anon8231489123/ShareGPT_Vicuna_unfiltered \
+  ShareGPT_V3_unfiltered_cleaned_split.json --repo-type dataset --local-dir /data/benchmarks/datasets
+
+benchmarks/perf/run_perf.sh quick      # ~3 min smoke test
+benchmarks/perf/run_perf.sh            # full run, ~30 min
+python3 benchmarks/perf/analyze.py benchmarks/perf/results/<model>/<timestamp>
+```
+
+For another model: `MODEL=gpt-oss-120b TOKENIZER=/data/models/gpt-oss-120b IMAGE=vllm/vllm-openai:latest
+EXTRA_BODY='{"reasoning_effort":"low"}' benchmarks/perf/run_perf.sh`.
+
+Three tests, with server state (running / waiting requests, KV-cache use, GPU load) sampled every second:
+
+1. **Users**: real ShareGPT conversations at 1 → 512 simultaneous users.
+2. **Context**: one user, exact-length prompts of 1K → 1M tokens.
+3. **Long documents**: 32K-token prompts at 1 → 128 simultaneous users.
+
+Every step uses a fresh random seed, so no step is served from the prefix cache of an earlier one
+(worst case: every user sends a brand-new prompt). Synthetic random-token prompts make the speculative
+decoder's acceptance rate jumpy, so the per-user writing speed in the context test varies between
+~120 and ~300 tokens/s without a real trend.

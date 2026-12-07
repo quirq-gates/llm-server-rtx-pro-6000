@@ -1,0 +1,44 @@
+# Serves /data/models/Qwen4-35B-A3B (BF16) with vLLM as an OpenAI-compatible API.
+# Based on the official vLLM recipe for 1x RTX PRO 6000, BF16 variant:
+#   https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B?hardware=rtx_pro_6000&variant=bf16
+# GPU: ~72.7 GB of weights + KV cache. Host RAM: ~41 GB n-gram embedding table (offloaded by default).
+#
+# Only one model fits on the GPU at a time, and both use port 8000, so stop the other first:
+#   docker compose -f /data/services/gpt-oss-120b/compose.yaml down
+#   docker compose -f /data/services/qwen4-35b-a3b/compose.yaml up -d
+# Logs:  docker compose -f /data/services/qwen4-35b-a3b/compose.yaml logs -f
+# Stop:  docker compose -f /data/services/qwen4-35b-a3b/compose.yaml down
+# API:   http://127.0.0.1:8000/v1   model name: qwen4-35b-a3b
+services:
+  vllm:
+    image: vllm/vllm-openai:qwen4
+    container_name: qwen4-35b-a3b
+    restart: "no"   # gpt-oss-120b is the one that auto-starts on boot
+    ipc: host
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      - VLLM_USE_RUST_FRONTEND=1
+    volumes:
+      - /data/models/Qwen4-35B-A3B:/models/Qwen4-35B-A3B:ro
+    command:
+      - /models/Qwen4-35B-A3B
+      - --served-model-name=qwen4-35b-a3b
+      - --trust-remote-code
+      - --enable-prefix-caching
+      - --tensor-parallel-size=1
+      - --max-model-len=auto
+      - --disable-flashinfer-autotune
+      - --kv-cache-dtype=nvfp4
+      - --attention-config.indexer_kv_dtype=fp8
+      - --enable-auto-tool-choice
+      - --tool-call-parser=qwen4
+      - --reasoning-parser=qwen4
+      - --speculative-config={"method":"mtp","num_speculative_tokens":3,"index_share_for_mtp_iteration":true}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
