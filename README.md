@@ -19,13 +19,15 @@ LLMs with [vLLM](https://github.com/vllm-project/vllm) on a single NVIDIA RTX PR
 
 **The concurrency cap is a cache-layout limit, not a GPU limit.** Qwen4 mixes linear attention
 (Gated DeltaNet) with sparse attention, so vLLM sets the KV-cache block size to 2,176 tokens to make
-both kinds of state share one page size. Every request reserves at least one block in each of 7 cache
-groups however short it is, so the cache fills with reserved blocks (99.6% use) long before it fills
+both kinds of state share one page size; the cache holds 1,019 such blocks (about 2.06M tokens). At the
+cap, 39 short chats (about 19K tokens of text in total) fill 99.6% of the cache, so each request reserves
+about 26 blocks however short it is: the cache fills with reserved blocks long before it fills
 with text. Past the cap, extra users wait in line: median time to first token goes from 0.2 s at 32 users to
 58 s at 512. Tuning this (e.g. prefix-caching or block-size settings) is an open next step.
 
 Full numbers: [`benchmarks/perf/results/`](benchmarks/perf/results/) (raw `vllm bench serve` JSON
-and logs, plus tidy CSVs in `summary/`).
+and logs, tidy CSVs in `summary/`, and the vLLM startup lines on the KV-cache layout in
+`server-kv-cache.log`).
 
 ## Hardware
 
