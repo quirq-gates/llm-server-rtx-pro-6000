@@ -1,0 +1,29 @@
+# Serves /data/models/gpt-oss-20b with vLLM (OpenAI-compatible API) for the serving benchmark.
+# Only one model fits on the GPU at a time and all use port 8000, so stop the running one first.
+#   Start: docker compose -f /data/services/gpt-oss-20b/compose.yaml up -d
+#   Stop:  docker compose -f /data/services/gpt-oss-20b/compose.yaml down
+# MAX_SEQS (default 2048) caps requests processed at once.
+# API: http://127.0.0.1:8000/v1   model name: gpt-oss-20b
+services:
+  vllm:
+    image: vllm/vllm-openai:latest
+    container_name: gpt-oss-20b
+    restart: "no"
+    ipc: host
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - /data/models/gpt-oss-20b:/models/gpt-oss-20b:ro
+    command:
+      - /models/gpt-oss-20b
+      - --served-model-name=gpt-oss-20b
+      - --gpu-memory-utilization=0.90
+      - --max-model-len=131072
+      - --max-num-seqs=${MAX_SEQS:-2048}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
