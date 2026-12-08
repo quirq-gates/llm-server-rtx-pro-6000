@@ -204,6 +204,7 @@ Each folder has its own `README.md` with a table of its steps and links to every
 | gpt-oss-120b | [20261208-004701](results/gpt-oss-120b/20261208-004701/) | **full**: every request's timings and answer | a repeat of the published run with `--save-detailed`; see below |
 | Qwen4-35B-A3B | [20261208-013034](results/qwen4-35b-a3b/20261208-013034/) | **full**: every request's timings and answer | a repeat of the published run with `--save-detailed`; see below |
 | Qwen3.5-9B | [20261208-035329](results/qwen3.5-9b/20261208-035329/) | **full** | users to 2,048, longdocs to 256, context to 262K |
+| gpt-oss-20b | [20261208-050209](results/gpt-oss-20b/20261208-050209/) | **full** | users to 2,048, longdocs to 256, context to 131K (its limit); reasoning effort low |
 
 How close the repeats came, comparing total output tokens/s step by step:
 gpt-oss-120b stayed within 1% on every step. Qwen4 stayed within 1.5% on every users step and
