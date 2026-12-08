@@ -10,7 +10,7 @@
    and the question file evals/questions/mmlu-pro-sample2000.jsonl, runs the tests and the build,
    commits and pushes (Vercel redeploys).
 """
-import csv, json, os, re, shutil, subprocess, sys, time
+import csv, getpass, json, os, re, shutil, subprocess, sys, time
 
 Q = "/data/benchmarks/quality"
 REPO = "/data/llm-server"
@@ -62,7 +62,7 @@ def main():
     for f in ["run_mmlu_pro.py", "run_all_mmlu.sh", "mmlu_pro_sample2000.jsonl", "publish_eval.py"]:
         shutil.copy(os.path.join(Q, f), os.path.join(REPO, "benchmarks/quality", f))
     print(sh(["python3", os.path.join(REPO, "benchmarks/perf/redact_secrets.py"), dst], REPO))
-    leak = subprocess.run(["grep", "-rlF", "-e", "gpuadmin", "-e", os.uname().nodename, dst], capture_output=True, text=True).stdout
+    leak = subprocess.run(["grep", "-rlF", "-e", getpass.getuser(), "-e", os.uname().nodename, dst], capture_output=True, text=True).stdout
     assert not leak.strip(), f"private string found in {leak}"
     sh(["git", "add", "benchmarks/quality"], REPO)
     acc = f"{100 * s['accuracy']:.1f}%"
