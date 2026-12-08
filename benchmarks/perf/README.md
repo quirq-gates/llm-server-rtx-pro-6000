@@ -208,6 +208,7 @@ Each folder has its own `README.md` with a table of its steps and links to every
 | gemma-4-26B-A4B | [20261208-054736](results/gemma-4-26b-a4b/20261208-054736/) | **full** | users to 2,048, longdocs to 256, context to 262K; thinking off |
 | Qwen3.6-35B-A3B-FP8 | [20261208-070540](results/qwen3.6-35b-a3b-fp8/20261208-070540/) | **full** | users to 2,048, longdocs to 256, context to 262K; thinking off |
 | phonellm-mini-alpha-2 | [20261208-081304](results/phonellm-mini-alpha-2/20261208-081304/) | **full** | users to 2,048, longdocs to 256, context to 262K; replaces a first run (20261208-021534, not published) whose 1,024- and 2,048-user steps failed on the client's open-file limit |
+| Qwen3.5-4B | [20261208-090214](results/qwen3.5-4b/20261208-090214/) | **full** | users to 2,048, longdocs to 256, context to 262K; replaces a first run (20261208-030141, not published) whose 1,024- and 2,048-user steps failed on the client's open-file limit |
 
 How close the repeats came, comparing total output tokens/s step by step:
 gpt-oss-120b stayed within 1% on every step. Qwen4 stayed within 1.5% on every users step and
