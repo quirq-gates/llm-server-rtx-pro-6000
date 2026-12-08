@@ -1,0 +1,31 @@
+# Serves /data/models/Qwen3.6-35B-A3B-FP8 with vLLM (OpenAI-compatible API) for the serving benchmark.
+# Only one model fits on the GPU at a time and all use port 8000, so stop the running one first.
+#   Start: docker compose -f /data/services/qwen3.6-35b-a3b-fp8/compose.yaml up -d
+#   Stop:  docker compose -f /data/services/qwen3.6-35b-a3b-fp8/compose.yaml down
+# MAX_SEQS (default 2048) caps requests processed at once.
+# API: http://127.0.0.1:8000/v1   model name: qwen3.6-35b-a3b-fp8
+services:
+  vllm:
+    image: vllm/vllm-openai:latest
+    container_name: qwen3.6-35b-a3b-fp8
+    restart: "no"
+    ipc: host
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - /data/models/Qwen3.6-35B-A3B-FP8:/models/Qwen3.6-35B-A3B-FP8:ro
+    command:
+      - /models/Qwen3.6-35B-A3B-FP8
+      - --served-model-name=qwen3.6-35b-a3b-fp8
+      - --gpu-memory-utilization=0.90
+      - --max-model-len=262144
+      - --max-num-seqs=${MAX_SEQS:-2048}
+      - --language-model-only
+      - --reasoning-parser=qwen3
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

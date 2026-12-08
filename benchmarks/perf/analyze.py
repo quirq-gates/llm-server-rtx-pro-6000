@@ -76,19 +76,19 @@ def write(name, rows):
 
 users = []
 for p in sorted(glob.glob(os.path.join(run, "users_c*.json"))):
-    c = int(os.path.basename(p)[7:10])
+    c = int(os.path.basename(p)[len("users_c"):-len(".json")])
     users.append({"users": c, **row(p, f"users c={c}")})
 write("users.csv", sorted(users, key=lambda r: r["users"]))
 
 longdocs = []
 for p in sorted(glob.glob(os.path.join(run, "longdocs_c*.json"))):
-    c = int(os.path.basename(p)[10:13])
+    c = int(os.path.basename(p)[len("longdocs_c"):-len(".json")])
     longdocs.append({"users": c, "prompt_tokens": 32768, **row(p, f"longdocs c={c}")})
 write("longdocs.csv", sorted(longdocs, key=lambda r: r["users"]))
 
 context = []
 for p in sorted(glob.glob(os.path.join(run, "context_*.json"))):
-    L = int(os.path.basename(p)[8:15])
+    L = int(os.path.basename(p)[len("context_"):-len(".json")])
     r = row(p, f"context len={L}")
     context.append({"prompt_tokens": L, **r,
                     "prefill_tok_s": round(L / r["ttft_s_p50"]) if r["ttft_s_p50"] else ""})

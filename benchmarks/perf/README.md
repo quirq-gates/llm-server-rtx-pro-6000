@@ -167,6 +167,11 @@ Settings, as environment variables:
 | `IMAGE` | `vllm/vllm-openai:qwen4` | vLLM image the client runs in; use the server's image |
 | `EXTRA_BODY` | `{"reasoning_effort":"none"}` | JSON added to every chat request |
 | `CTX_LENS_OVERRIDE` | | prompt lengths for the context test, for models with a shorter limit |
+| `USERS_OVERRIDE` | | user counts for the users test (default 1 to 512) |
+| `LONG_OVERRIDE` | | user counts for the longdocs test (default 1 to 128) |
+
+The client runs with `--ulimit nofile=65536`: every simultaneous user holds a connection, and
+Docker's default of 1,024 open files made most requests fail at 1,024 users and above.
 
 gpt-oss-120b, as run here:
 
@@ -175,6 +180,15 @@ MODEL=gpt-oss-120b TOKENIZER=/data/models/gpt-oss-120b IMAGE=vllm/vllm-openai:la
   EXTRA_BODY='{"reasoning_effort":"low"}' CTX_LENS_OVERRIDE="1024 8192 32768 130816" \
   benchmarks/perf/run_perf.sh
 ```
+
+The smaller models run with `small_models_runs.sh`, one at a time with nothing else on the GPU:
+users up to 2,048, long documents up to 256 users, thinking off, each served from
+`services/<model>/compose.yaml` with up to 2,048 requests at once (`MAX_SEQS`). `rerun_small.sh`
+repeats the two models whose first runs hit the open-file limit.
+
+A few ShareGPT conversations contain API keys and tokens people pasted into chats. Before a run is
+published here, `redact_secrets.py` replaces credential-shaped strings in its prompts, answers and
+result files with `[REDACTED]`; timings and token counts are those of the original text.
 
 The scripts assume `/data/benchmarks/perf` and `/data/benchmarks/datasets`; change the paths at
 the top of `run_perf.sh` for another layout.
@@ -189,6 +203,7 @@ Each folder has its own `README.md` with a table of its steps and links to every
 | gpt-oss-120b | [20261207-230642](results/gpt-oss-120b/20261207-230642/) | totals; prompts rebuilt | the run the reports and dashboard use |
 | gpt-oss-120b | [20261208-004701](results/gpt-oss-120b/20261208-004701/) | **full**: every request's timings and answer | a repeat of the published run with `--save-detailed`; see below |
 | Qwen4-35B-A3B | [20261208-013034](results/qwen4-35b-a3b/20261208-013034/) | **full**: every request's timings and answer | a repeat of the published run with `--save-detailed`; see below |
+| Qwen3.5-9B | [20261208-035329](results/qwen3.5-9b/20261208-035329/) | **full** | users to 2,048, longdocs to 256, context to 262K |
 
 How close the repeats came, comparing total output tokens/s step by step:
 gpt-oss-120b stayed within 1% on every step. Qwen4 stayed within 1.5% on every users step and

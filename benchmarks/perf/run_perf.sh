@@ -73,7 +73,7 @@ bench() {  # bench <phase-label> <result-file> <args...>
   SEED=$((SEED + 1))   # fresh prompts every step, so the prefix cache cannot reuse earlier work
   local step=${file%.json}
   local common=(--base-url $BASE --model "$MODEL" --tokenizer /tokenizer --trust-remote-code --seed $SEED "$@")
-  local dock=(docker run --rm --network host --user "$(id -u):$(id -g)" -e HOME=/tmp
+  local dock=(docker run --rm --network host --ulimit nofile=65536:65536 --user "$(id -u):$(id -g)" -e HOME=/tmp
     -v /data/benchmarks:/bench -v "$TOKENIZER":/tokenizer:ro)
   # 1. write the prompts this step will send (not timed; random-token prompts are huge, so excerpts only)
   local ex=(); [[ " $* " == *" random "* ]] && ex=(--excerpt 400)
