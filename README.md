@@ -71,11 +71,14 @@ monitoring/
   llm-stats-snapshot            hourly snapshot of the same, appended to /data/metrics/
   systemd/                      the hourly timer for llm-stats-snapshot
 benchmarks/perf/
+  README.md                     the benchmark guide: tests, questions, runner, files, columns
   run_perf.sh                   speed / latency / capacity benchmark (vllm bench serve)
-  analyze.py                    turns a results folder into summary CSVs
+  dump_prompts.py               writes the exact prompts a step sends (vLLM's own sampling code)
+  prompts_for_run.sh            rebuilds prompts/ and steps.tsv for runs made before they were saved
+  analyze.py                    turns a results folder into summary CSVs, per-request files and a README
   dashboard/index.html          the chart page (for a Claude "Data" dashboard)
   preview/render.py             renders that page locally to PNG with Playwright
-  results/                      raw and summarized results
+  results/<model>/<run>/        raw and summarized results, one folder per run, each with a README
 docs/                           images used in this README
 ```
 
@@ -154,6 +157,12 @@ smallest bucket of 0.3 s for queue / prefill / end-to-end time, so values below 
 `"<0.3"` rather than a made-up exact number.
 
 ## 5. Benchmark
+
+**Full guide: [benchmarks/perf/README.md](benchmarks/perf/README.md)**: what each test asks (with
+the real questions), how the runner works step by step, the exact command of every step, how to
+run it, and what every file and column in a results folder means. Every prompt sent is in each
+run's `prompts/` folder, and every request's numbers are in `requests/`; detailed runs also keep
+each answer in `answers/`.
 
 ```bash
 # ShareGPT conversations, used for the realistic multi-user test
