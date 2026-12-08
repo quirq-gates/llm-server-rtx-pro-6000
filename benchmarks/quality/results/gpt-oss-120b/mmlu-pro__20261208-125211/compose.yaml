@@ -1,0 +1,26 @@
+# Serves /data/models/gpt-oss-120b with vLLM as an OpenAI-compatible API.
+#   Start:  docker compose -f /data/services/gpt-oss-120b/compose.yaml up -d
+#   Logs:   docker compose -f /data/services/gpt-oss-120b/compose.yaml logs -f
+#   Stop:   docker compose -f /data/services/gpt-oss-120b/compose.yaml down
+# API: http://127.0.0.1:8000/v1  (bound to localhost only; use an SSH tunnel to reach it remotely)
+services:
+  vllm:
+    image: vllm/vllm-openai:latest
+    container_name: gpt-oss-120b
+    restart: unless-stopped
+    ipc: host
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - /data/models/gpt-oss-120b:/models/gpt-oss-120b:ro
+    command:
+      - --model=/models/gpt-oss-120b
+      - --served-model-name=gpt-oss-120b
+      - --gpu-memory-utilization=0.90
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
