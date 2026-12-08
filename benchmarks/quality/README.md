@@ -20,7 +20,8 @@ python run_mmlu_pro.py <served-model-name> results/<model>/mmlu-pro__<ts> --extr
 Each result folder has `summary.json` (accuracy, 95% range, unparsed, truncated, tokens),
 `subjects.csv` (per subject) and `answers.jsonl` (every reply with its reasoning, the parsed letter
 and whether it was right). Secret-looking strings are redacted with `../perf/redact_secrets.py`
-before commit. `publish_eval.py` is the local helper that copies a result here and to the dashboard.
+before commit. `publish_eval.py` is the local helper that copies a result here and to the dashboard;
+`auto_publish.sh` runs it on each result as the queue finishes it.
 
 The dashboard's Quality page shows the results:
 https://llm-benchmark-dashboard-roan.vercel.app/#/quality

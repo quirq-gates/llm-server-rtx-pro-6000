@@ -121,7 +121,9 @@ python3 -m venv /data/tools/hf-venv && /data/tools/hf-venv/bin/pip install huggi
 
 ## 3. Serve
 
-Only one model fits on the GPU at a time, and both use port 8000.
+Only one model fits on the GPU at a time, and every model uses port 8000. Qwen4-35B-A3B is the
+default: its compose file has `restart: unless-stopped`, so it starts again after a reboot; every
+other model is `restart: "no"` and has to be started by hand (stop the running one first).
 
 ```bash
 docker compose -f services/qwen4-35b-a3b/compose.yaml up -d      # ~5 min to load

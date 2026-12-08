@@ -189,6 +189,8 @@ repeats the two models whose first runs hit the open-file limit.
 A few ShareGPT conversations contain API keys and tokens people pasted into chats. Before a run is
 published here, `redact_secrets.py` replaces credential-shaped strings in its prompts, answers and
 result files with `[REDACTED]`; timings and token counts are those of the original text.
+`add_to_dashboard.py` copies a run's summary CSVs and a `meta.json` into the leaderboard repo
+(quirq-ai/llm-benchmark-dashboard).
 
 The scripts assume `/data/benchmarks/perf` and `/data/benchmarks/datasets`; change the paths at
 the top of `run_perf.sh` for another layout.
