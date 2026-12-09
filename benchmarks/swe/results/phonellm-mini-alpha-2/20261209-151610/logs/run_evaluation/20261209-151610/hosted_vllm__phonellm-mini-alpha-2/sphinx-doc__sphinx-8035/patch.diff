@@ -1,0 +1,55 @@
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index 8c3509c3b..a42d4859d 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -275,6 +275,7 @@ class Documenter:
+         self.parent = None          # type: Any
+         # the module analyzer to get at attribute docs, or None
+         self.analyzer = None        # type: ModuleAnalyzer
++        self.private_members = members_set_option(self.options.get("private-members"))
+ 
+     @property
+     def documenters(self) -> Dict[str, "Type[Documenter]"]:
+@@ -649,14 +650,14 @@ class Documenter:
+             elif (namespace, membername) in attr_docs:
+                 if want_all and isprivate:
+                     # ignore members whose name starts with _ by default
+-                    keep = self.options.private_members
++                    keep = self.private_members
+                 else:
+                     # keep documented attributes
+                     keep = True
+                 isattr = True
+             elif want_all and isprivate:
+                 # ignore members whose name starts with _ by default
+-                keep = self.options.private_members and \
++                keep = self.private_members and \
+                     (has_doc or self.options.undoc_members)
+             else:
+                 if self.options.members is ALL and is_filtered_inherited_member(membername):
+@@ -797,6 +798,7 @@ class Documenter:
+             logger.debug('[autodoc] module analyzer failed: %s', exc)
+             # no source file -- e.g. for builtin and C modules
+             self.analyzer = None
++        self.private_members = members_set_option(self.options.get("private-members"))
+             # at least add the module.__file__ as a dependency
+             if hasattr(self.module, '__file__') and self.module.__file__:
+                 self.directive.filename_set.add(self.module.__file__)
+@@ -859,7 +861,7 @@ class ModuleDocumenter(Documenter):
+         'show-inheritance': bool_option, 'synopsis': identity,
+         'platform': identity, 'deprecated': bool_option,
+         'member-order': member_order_option, 'exclude-members': members_set_option,
+-        'private-members': bool_option, 'special-members': members_option,
++        'private-members': members_set_option, 'special-members': members_option,
+         'imported-members': bool_option, 'ignore-module-all': bool_option
+     }  # type: Dict[str, Callable]
+ 
+@@ -1279,7 +1281,7 @@ class ClassDocumenter(DocstringSignatureMixin, ModuleLevelDocumenter):  # type:
+         'noindex': bool_option, 'inherited-members': inherited_members_option,
+         'show-inheritance': bool_option, 'member-order': member_order_option,
+         'exclude-members': members_set_option,
+-        'private-members': bool_option, 'special-members': members_option,
++        'private-members': members_set_option, 'special-members': members_option,
+     }  # type: Dict[str, Callable]
+ 
+     _signature_class = None  # type: Any

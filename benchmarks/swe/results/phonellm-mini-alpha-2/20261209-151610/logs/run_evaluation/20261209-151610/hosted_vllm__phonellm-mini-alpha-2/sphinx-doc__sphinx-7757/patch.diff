@@ -1,0 +1,29 @@
+--- a/sphinx/util/inspect.py
++++ b/sphinx/util/inspect.py
+@@ -45,12 +45,17 @@ def signature_from_str(signature: str) -> inspect.Signature:
+     module = ast.parse('def func' + signature + ': pass')
+     definition = cast(ast.FunctionDef, module.body[0])  # type: ignore
+ 
+     args = definition.args
+     params = []
+ 
+-    if hasattr(args, "posonlyargs"):
++    # Handle positional-only arguments with defaults
++    if hasattr(args, "posonlyargs"):
++        # Map defaults to positional-only arguments in order
++        posonly_default_iter = iter(args.defaults)
++        for arg in args.posonlyargs:  # type: ignore
++            annotation = ast_unparse(arg.annotation) or Parameter.empty
++            try:
++                default = next(posonly_default_iter)
++                params.append(Parameter(arg.arg, Parameter.POSITIONAL_ONLY,
++                                        default=default, annotation=annotation))
++            except StopIteration:
++                params.append(Parameter(arg.arg, Parameter.POSITIONAL_ONLY,
++                                        annotation=annotation))
+ 
+     for i, arg in enumerate(args.args):
+         if len(args.args) - i <= len(args.defaults):
+             default = ast_unparse(args.defaults[-len(args.args) + i])
+         else:
+             default = Parameter.empty

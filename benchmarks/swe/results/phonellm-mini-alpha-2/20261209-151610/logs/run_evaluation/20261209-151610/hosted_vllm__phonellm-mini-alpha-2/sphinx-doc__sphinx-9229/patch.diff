@@ -1,0 +1,34 @@
+diff --git a/sphinx/ext/autodoc/deprecated.py b/sphinx/ext/autodoc/deprecated.py
+index 80a94f0ea..fa35861ce 100644
+--- a/sphinx/ext/autodoc/deprecated.py
++++ b/sphinx/ext/autodoc/deprecated.py
+@@ -5,12 +5,11 @@
+     The deprecated Documenters for autodoc.
+ 
+     :copyright: Copyright 2007-2021 by the Sphinx team, see AUTHORS.
++from sphinx.util.docstrings import prepare_docstring
++from sphinx.util.typing import restify
+     :license: BSD, see LICENSE for details.
+ """
+ 
+ import warnings
+-from typing import Any
+-
+ from sphinx.deprecation import RemovedInSphinx50Warning
+ from sphinx.ext.autodoc import (AttributeDocumenter, DataDocumenter, FunctionDocumenter,
+                                 MethodDocumenter)
+@@ -124,3 +123,14 @@ class GenericAliasDocumenter(DataDocumenter):
+         warnings.warn("%s is deprecated." % self.__class__.__name__,
+                       RemovedInSphinx50Warning, stacklevel=2)
+         super().__init__(*args, **kwargs)
++
++    def get_doc(self, ignore: int = None) -> Optional[List[List[str]]]:
++        # For GenericAliases, we want to show the alias's own docstring, not suppress it.
++        # However, we only show it if it contains actual documentation, not just the default text.
++        doc = getattr(self.object, "__doc__", None)
++        if doc and doc.strip() and doc.strip() != "alias of %s" % restify(self.object):
++            # Process the docstring like the base class would
++            lines = prepare_docstring([doc], ignore, 8)
++            return lines
++        else:
++            return None

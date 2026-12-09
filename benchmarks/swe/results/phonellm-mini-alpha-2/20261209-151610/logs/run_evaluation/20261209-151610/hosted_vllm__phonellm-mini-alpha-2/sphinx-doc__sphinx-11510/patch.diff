@@ -1,0 +1,22 @@
+--- a/sphinx/environment/adapters/toctree.py
++++ b/sphinx/environment/adapters/toctree.py
+@@ -35,10 +35,15 @@
+     include_files = toctreenode['includefiles']
+-    for include_file in include_files:
+-        # note that if the included file is rebuilt, this one must be
+-        # too (since the TOC of the included file could have changed)
+-        env.files_to_rebuild.setdefault(include_file, set()).add(docname)
++    for include_file in include_files:
++        # note that if the included file is rebuilt, this one must be
++        # too (since the TOC of the included file could have changed)
++        # Read the included file's source and emit source-read event so it
++        # goes through the same processing as the main document
++        try:
++            with open(include_file, 'r', encoding='utf-8') as f:
++                content = f.read()
++            env.events.emit('source-read', include_file, [content])
++        except OSError as err:
++            # If we can't read the file, just skip it
++            pass
++        env.files_to_rebuild.setdefault(include_file, set()).add(docname)
+     env.toctree_includes.setdefault(docname, []).extend(include_files)
