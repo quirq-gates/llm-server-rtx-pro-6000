@@ -1,0 +1,52 @@
+diff --git a/sphinx/directives/other.py b/sphinx/directives/other.py
+index 19f7c0a8d..5950d3d6f 100644
+--- a/sphinx/directives/other.py
++++ b/sphinx/directives/other.py
+@@ -373,10 +373,46 @@ class Include(BaseInclude, SphinxDirective):
+            self.arguments[0].endswith('>'):
+             # docutils "standard" includes, do not do path processing
+             return super().run()
++        
+         rel_filename, filename = self.env.relfn2path(self.arguments[0])
+         self.arguments[0] = filename
+         self.env.note_included(filename)
+-        return super().run()
++
++        # Read the included file content and fire source-read event
++        # so that event handlers can modify it before parsing
++        import os
++        path = self.env.doc2path(filename)
++        try:
++            with open(path, 'r', encoding='utf-8') as f:
++                content = f.read()
++        except OSError as exc:
++            self.state_machine.reporter.warn(exc)
++            return []
++
++        # Fire source-read event to allow handlers to modify content
++        source: list[str] = [content]
++        self.env.events.emit('source-read', filename, source)
++
++        # Use modified content from event handlers
++        if len(source) == 0:
++            self.state_machine.reporter.warning('Included file was empty.')
++            return []
++
++        content = source[0]
++
++        # Process the included content through nested_parse with the modified content
++        # to ensure source-read modifications are applied
++        if '!' in filename:
++            # Virtual inclusion, can't be substituted at this level
++            return super().run()
++
++        node: docutils.nodes.Element
++        node = nodes.Element()
++        node['source'] = path
++        node.document = self.state.document
++        self.state.nested_parse(content.splitlines(), self.content_offset, node)
++        
++        return [node]
+ 
+ 
+ def setup(app: Sphinx) -> dict[str, Any]:

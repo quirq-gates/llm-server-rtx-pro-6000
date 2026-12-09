@@ -1,0 +1,55 @@
+diff --git a/sphinx/domains/python.py b/sphinx/domains/python.py
+index 7d39d80ed..876cd7af0 100644
+--- a/sphinx/domains/python.py
++++ b/sphinx/domains/python.py
+@@ -231,17 +231,46 @@ def _parse_arglist(arglist: str, env: BuildEnvironment = None) -> addnodes.desc_
+     return params
+ 
+ 
++
++def _split_arglist(arglist: str) -> List[str]:
++    """Split argument list by commas, ignoring commas inside parentheses, brackets, braces."""
++    results: List[str] = []
++    current: List[str] = []
++    depth: int = 0
++    
++    for ch in arglist:
++        if ch in '({[':
++            depth += 1
++            current.append(ch)
++        elif ch in ')}]':
++            depth -= 1
++            current.append(ch)
++        elif ch == ',' and depth == 0:
++            # Found a comma at the top level
++            results.append(''.join(current).strip())
++            current = []
++        else:
++            current.append(ch)
++    
++    # Add the last element
++    if current:
++        results.append(''.join(current).strip())
++    
++    return results
++
++
++
+ def _pseudo_parse_arglist(signode: desc_signature, arglist: str) -> None:
+-    """"Parse" a list of arguments separated by commas.
++    """Parse a list of arguments separated by commas.
+ 
+     Arguments can have "optional" annotations given by enclosing them in
+-    brackets.  Currently, this will split at any comma, even if it's inside a
+-    string literal (e.g. default argument value).
++    brackets. Only commas at the same level (no enclosing
++    parenthesis/bracket/brace) are used as separators.
+     """
+     paramlist = addnodes.desc_parameterlist()
+     stack: List[Element] = [paramlist]
+     try:
+-        for argument in arglist.split(','):
++        for argument in _split_arglist(arglist):
+             argument = argument.strip()
+             ends_open = ends_close = 0
+             while argument.startswith('['):

@@ -24,6 +24,47 @@ tasks = {r["instance_id"]: r for r in csv.DictReader(open(f"{here}/tasks.csv"))}
 ids = open(f"{run}/instance_ids.txt").read().split()
 preds = json.load(open(f"{run}/agent/preds.json")) if os.path.exists(f"{run}/agent/preds.json") else {}
 
+# A command can print far more than the model is shown (it sees the first and last 5,000
+# characters), and the agent stores the full output in the trajectory: one Qwen3.5-9B task wrote
+# a 941 MB file. Cut any string over KEEP characters to its start and end, note how much was cut,
+# and keep the uncut file compressed next to the results tree (never published).
+KEEP = 200_000
+
+
+def shrink(x):
+    if isinstance(x, str) and len(x) > KEEP:
+        cut = len(x) - KEEP
+        return (x[: KEEP // 2] + f"\n\n[... {cut:,} characters cut from the stored copy; the model saw "
+                "only the start and end of this output ...]\n\n" + x[-KEEP // 2:]), True
+    if isinstance(x, dict):
+        changed = False
+        for k in x:
+            x[k], c = shrink(x[k])
+            changed |= c
+        return x, changed
+    if isinstance(x, list):
+        changed = False
+        for i in range(len(x)):
+            x[i], c = shrink(x[i])
+            changed |= c
+        return x, changed
+    return x, False
+
+
+for tp in glob.glob(f"{run}/agent/*/*.traj.json"):
+    if os.path.getsize(tp) <= 20_000_000:
+        continue
+    data, changed = shrink(json.load(open(tp)))
+    if changed:
+        import gzip
+        import shutil
+        keep = f"{here}/uncut/{os.path.relpath(tp, here)}.gz"
+        os.makedirs(os.path.dirname(keep), exist_ok=True)
+        with open(tp, "rb") as src, gzip.open(keep, "wb") as dst:
+            shutil.copyfileobj(src, dst)
+        json.dump(data, open(tp, "w"), indent=2)
+        print(f"shrank {os.path.basename(tp)}; uncut copy in {keep}")
+
 reports = {}
 for p in glob.glob(f"{run}/logs/run_evaluation/*/*/*/report.json"):
     reports.update(json.load(open(p)))

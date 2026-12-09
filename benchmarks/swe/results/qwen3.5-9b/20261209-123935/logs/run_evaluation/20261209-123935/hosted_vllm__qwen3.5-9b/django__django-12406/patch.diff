@@ -1,0 +1,50 @@
+diff --git a/django/forms/widgets.py b/django/forms/widgets.py
+index 40ac1d3162..f859d023a2 100644
+--- a/django/forms/widgets.py
++++ b/django/forms/widgets.py
+@@ -759,6 +759,45 @@ class RadioSelect(ChoiceWidget):
+     template_name = 'django/forms/widgets/radio.html'
+     option_template_name = 'django/forms/widgets/radio_option.html'
+ 
++    def optgroups(self, name, value, attrs=None):
++        """
++        Return a list of optgroups for this widget.
++        
++        Override to prevent the empty option from being marked as selected
++        when there is no valid form value, as this makes the empty option
++        appear to be a valid choice which is misleading for radio buttons.
++        """
++        groups = []
++        
++        for index, (option_value, option_label) in enumerate(self.choices):
++            subgroup = []
++            if isinstance(option_label, (list, tuple)):
++                group_name = option_value
++                subindex = 0
++                choices = option_label
++            else:
++                group_name = None
++                subindex = None
++                choices = [(option_value, option_label)]
++            
++            for subvalue, sublabel in choices:
++                # Only select option if its value is in the form data AND
++                # is not an empty string (which represents "no selection")
++                selected = str(subvalue) in (value or []) and subvalue not in ('', None)
++                subgroup.append(self.create_option(
++                    name, subvalue, sublabel, selected, index,
++                    subindex=subindex, attrs=attrs,
++                ))
++                if subindex is not None:
++                    subindex += 1
++            groups.append((group_name, subgroup, index))
++        return groups
++
++    def get_context(self, name, value, attrs):
++        context = super().get_context(name, value, attrs)
++        context['widget']['optgroups'] = self.optgroups(name, context['widget']['value'], attrs)
++        return context
++
+ 
+ class CheckboxSelectMultiple(ChoiceWidget):
+     allow_multiple_selected = True

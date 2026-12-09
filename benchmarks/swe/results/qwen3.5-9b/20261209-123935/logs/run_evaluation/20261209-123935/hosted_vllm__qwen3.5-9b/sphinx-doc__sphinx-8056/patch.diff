@@ -1,0 +1,40 @@
+diff --git a/sphinx/ext/napoleon/docstring.py b/sphinx/ext/napoleon/docstring.py
+index b3daa06f1..7e107e9a2 100644
+--- a/sphinx/ext/napoleon/docstring.py
++++ b/sphinx/ext/napoleon/docstring.py
+@@ -865,12 +865,32 @@ def _tokenize_type_spec(spec: str) -> List[str]:
+         else:
+             return [item]
+ 
+-    tokens = list(
++    # Split on comma followed by justified whitespace to catch optional/default 
++    # when they appear with preceding type names (e.g. "array_like, optional")
++    if ", optional" in spec or ", default" in spec:
++        # Extract parts split by keyword markers
++        tokens = []
++        if ", optional" in spec:
++            # Split on ", optional" to get type and optional separately
++            parts = spec.split(", optional", 1)
++            for part in parts:
++                tokens.extend(_token_regex.split(part))
++        elif ", default" in spec:
++            parts = spec.split(", default", 1)
++            for part in parts:
++                tokens.extend(_token_regex.split(part))
++        else:
++            tokens = _token_regex.split(spec)
++    else:
++        # Standard tokenization
++        tokens = _token_regex.split(spec)
++    
++    tokens = [
+         item
+-        for raw_token in _token_regex.split(spec)
++        for raw_token in tokens
+         for item in postprocess(raw_token)
+         if item
+-    )
++    ]
+     return tokens
+ 
+ 

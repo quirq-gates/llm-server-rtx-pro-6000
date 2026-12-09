@@ -1,0 +1,27 @@
+diff --git a/sphinx/util/inspect.py b/sphinx/util/inspect.py
+index 15f0d66e2..a60cc19a1 100644
+--- a/sphinx/util/inspect.py
++++ b/sphinx/util/inspect.py
+@@ -520,11 +520,19 @@ def signature_from_str(signature: str) -> inspect.Signature:
+     args = definition.args
+     params = []
+ 
+-    if hasattr(args, "posonlyargs"):
+-        for arg in args.posonlyargs:  # type: ignore
++    if hasattr(args, "posonlyargs"):  # type: ignore
++        for i, arg in enumerate(args.posonlyargs):
+             annotation = ast_unparse(arg.annotation) or Parameter.empty
++            # Check for default value - defaults are aligned from the right
++            # param_position_count is total number of positional params (posonlyargs + args)
++            param_position_count = len(args.posonlyargs) + len(args.args)
++            from_right_index = param_position_count - 1 - i
++            if from_right_index < len(args.defaults):
++                default = ast_unparse(args.defaults[len(args.defaults) - 1 - from_right_index])
++            else:
++                default = Parameter.empty
+             params.append(Parameter(arg.arg, Parameter.POSITIONAL_ONLY,
+-                                    annotation=annotation))
++                                    default=default, annotation=annotation))
+ 
+     for i, arg in enumerate(args.args):
+         if len(args.args) - i <= len(args.defaults):

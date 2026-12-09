@@ -1,0 +1,101 @@
+diff --git a/sphinx/domains/python.py b/sphinx/domains/python.py
+index f4bc58b69..c34d20ffa 100644
+--- a/sphinx/domains/python.py
++++ b/sphinx/domains/python.py
+@@ -219,53 +219,54 @@ def _pseudo_parse_arglist(signode: desc_signature, arglist: str) -> None:
+     """"Parse" a list of arguments separated by commas.
+ 
+     Arguments can have "optional" annotations given by enclosing them in
+-    brackets.  Currently, this will split at any comma, even if it's inside a
+-    string literal (e.g. default argument value).
++    brackets.  This will properly handle commas inside tuples, lists, dicts,
++    and other nested structures by tracking nesting depth.
+     """
+     paramlist = addnodes.desc_parameterlist()
+     stack = [paramlist]  # type: List[Element]
+-    try:
+-        for argument in arglist.split(','):
+-            argument = argument.strip()
+-            ends_open = ends_close = 0
+-            while argument.startswith('['):
+-                stack.append(addnodes.desc_optional())
+-                stack[-2] += stack[-1]
+-                argument = argument[1:].strip()
+-            while argument.startswith(']'):
+-                stack.pop()
+-                argument = argument[1:].strip()
+-            while argument.endswith(']') and not argument.endswith('[]'):
+-                ends_close += 1
+-                argument = argument[:-1].strip()
+-            while argument.endswith('['):
+-                ends_open += 1
+-                argument = argument[:-1].strip()
+-            if argument:
+-                stack[-1] += addnodes.desc_parameter(argument, argument)
+-            while ends_open:
+-                stack.append(addnodes.desc_optional())
+-                stack[-2] += stack[-1]
+-                ends_open -= 1
+-            while ends_close:
+-                stack.pop()
+-                ends_close -= 1
+-        if len(stack) != 1:
+-            raise IndexError
+-    except IndexError:
+-        # if there are too few or too many elements on the stack, just give up
+-        # and treat the whole argument list as one argument, discarding the
+-        # already partially populated paramlist node
+-        paramlist = addnodes.desc_parameterlist()
+-        paramlist += addnodes.desc_parameter(arglist, arglist)
+-        signode += paramlist
+-    else:
+-        signode += paramlist
+ 
++    i = 0
++    arglistlen = len(arglist)
++
++    while i < arglistlen:
++        char = arglist[i]
++        
++        if char == ',':
++            # Check if this comma is at top level
++            # Count opens and closes up to this position
++            opens = closes = 0
++            for j in range(i):
++                c = arglist[j]
++                if c == "(" or c == "{" or c == "[":
++                    opens += 1
++                elif c == ")" or c == "}" or c == "]":
++                    closes += 1
++            
++            # If depth (opens - closes) is 0, we're at top level
++            if opens == closes:
++                argument = arglist[:i].strip()
++
++                # Handle optional argument markers [...]
++                while argument.startswith("["):
++                    stack.append(addnodes.desc_optional())
++                    stack[-2] += stack[-1]
++                    argument = argument[1:].strip()
++                # Clean up closing brackets
++                while argument.startswith("]"):
++                    argument = argument[1:].strip()
++
++                if argument:
++                    stack[-1] += addnodes.desc_parameter(argument, argument)
++
++                i += 1  # Skip past the comma
++                continue
++
++        i += 1
++
++    if len(stack) != 1:
++        raise IndexError
++    signode += paramlist
+ 
+-# This override allows our inline type specifiers to behave like :class: link
+-# when it comes to handling "." and "~" prefixes.
+-class PyXrefMixin:
+     def make_xref(self, rolename: str, domain: str, target: str,
+                   innernode: "Type[TextlikeNode]" = nodes.emphasis,
+                   contnode: Node = None, env: BuildEnvironment = None) -> Node:

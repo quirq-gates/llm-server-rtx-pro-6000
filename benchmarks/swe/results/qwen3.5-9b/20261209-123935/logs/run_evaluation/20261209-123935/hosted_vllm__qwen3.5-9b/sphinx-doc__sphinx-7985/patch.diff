@@ -1,0 +1,22 @@
+diff --git a/sphinx/builders/linkcheck.py b/sphinx/builders/linkcheck.py
+index dd5317087..79d02786c 100644
+--- a/sphinx/builders/linkcheck.py
++++ b/sphinx/builders/linkcheck.py
+@@ -213,7 +213,16 @@ class CheckExternalLinksBuilder(Builder):
+             if len(uri) == 0 or uri.startswith(('#', 'mailto:', 'ftp:')):
+                 return 'unchecked', '', 0
+             elif not uri.startswith(('http:', 'https:')):
+-                return 'local', '', 0
++                # Try to resolve local URIs using Sphinx's resolution mechanism
++                try:
++                    docname, part = self.env.resolve_any_uri(uri)
++                    if docname and docname in self.env.docnames:
++                        return 'local', uri, 0
++                    else:
++                        return 'broken', uri, 0
++                except Exception:
++                    # Not a valid local URI, pass to avoid network check
++                    pass
+             elif uri in self.good:
+                 return 'working', 'old', 0
+             elif uri in self.broken:

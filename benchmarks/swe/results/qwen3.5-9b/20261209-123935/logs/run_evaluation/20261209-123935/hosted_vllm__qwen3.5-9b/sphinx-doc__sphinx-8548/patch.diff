@@ -1,0 +1,26 @@
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index ddfd2b365..66e1425ae 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -746,7 +746,20 @@ class Documenter:
+                         keep = has_doc or self.options.undoc_members
+                 else:
+                     keep = False
+-            elif (namespace, membername) in attr_docs:
++            # Check for attribute doc in current or parent class namespaces
++            # For inherited_members, also look in base classes
++            has_attr_doc = (namespace, membername) in attr_docs
++            if not has_attr_doc and self.options.inherited_members:
++                # Check parent classes in MRO for attribute doc
++                # attr_docs keys use the format like ('Base', 'attr')
++                for base_cls in self.object.__mro__[1:]:
++                    # Check if the attribute has a comment in any base class
++                    check_key = (base_cls.__name__, membername)
++                    if check_key in attr_docs:
++                        has_attr_doc = True
++                        break
++            
++            if has_attr_doc:
+                 if want_all and isprivate:
+                     if self.options.private_members is None:
+                         keep = False
