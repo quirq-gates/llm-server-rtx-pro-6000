@@ -1,0 +1,91 @@
+# SWE-bench Verified Mini: qwen3.6-35b-a3b-fp8, run 20261209-111450
+
+**14 of 50 tasks resolved (28.0%).** Agent time 11 min with 8 tasks at once; grading 1 min.
+
+Started 20261209-111450 UTC on NVIDIA RTX PRO 6000 Blackwell Server Edition, vLLM image `vllm/vllm-openai:latest`. Agent: mini-swe-agent 2.4.6 (swebench_backticks.yaml), text mode, at most 250 steps per task and 16384 tokens per reply. Extra request body: `{}`. Grader: swebench 5.0.2.
+
+How the benchmark works and what every file means: [the guide](../../../README.md).
+
+## By difficulty
+
+| Difficulty (time a human would need) | Resolved |
+|---|---|
+| <15 min fix | 9 of 19 |
+| 15 min - 1 hour | 5 of 23 |
+| 1-4 hours | 0 of 7 |
+| >4 hours | 0 of 1 |
+
+| Repo | Resolved |
+|---|---|
+| django/django | 6 of 25 |
+| sphinx-doc/sphinx | 8 of 25 |
+
+Median steps per task: 29.0 (resolved tasks: 29.0). Median time per task: 79.2 s. Median largest prompt: 13308.0 tokens. Replies the harness rejected for bad format: 263.
+
+## Tasks
+
+| Task | Difficulty | Result | Steps | Output tokens | Time (s) | Files |
+|---|---|---|---|---|---|---|
+| django__django-11790 | 15 min - 1 hour | tests failed (2 target test(s) still fail) | 63 | 15112 | 197.3 | [conversation](trajectories/django__django-11790.md) · [raw](agent/django__django-11790/django__django-11790.traj.json) · [test output](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/django__django-11790/test_output.txt) · [grade](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/django__django-11790/report.json) |
+| django__django-11815 | 15 min - 1 hour | no patch (agent stopped: RepeatedFormatError) | 6 | 822 | 9.6 | [conversation](trajectories/django__django-11815.md) · [raw](agent/django__django-11815/django__django-11815.traj.json) |
+| django__django-11848 | 15 min - 1 hour | resolved | 40 | 14790 | 180.8 | [conversation](trajectories/django__django-11848.md) · [raw](agent/django__django-11848/django__django-11848.traj.json) · [test output](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/django__django-11848/test_output.txt) · [grade](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/django__django-11848/report.json) |
+| django__django-11880 | <15 min fix | resolved | 54 | 11537 | 145.2 | [conversation](trajectories/django__django-11880.md) · [raw](agent/django__django-11880/django__django-11880.traj.json) · [test output](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/django__django-11880/test_output.txt) · [grade](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/django__django-11880/report.json) |
+| django__django-11885 | 1-4 hours | no patch (agent stopped: RepeatedFormatError) | 35 | 16052 | 193.6 | [conversation](trajectories/django__django-11885.md) · [raw](agent/django__django-11885/django__django-11885.traj.json) |
+| django__django-11951 | <15 min fix | no patch (agent stopped: RepeatedFormatError) | 15 | 3572 | 35.3 | [conversation](trajectories/django__django-11951.md) · [raw](agent/django__django-11951/django__django-11951.traj.json) |
+| django__django-11964 | <15 min fix | no patch (agent stopped: RepeatedFormatError) | 6 | 926 | 9.6 | [conversation](trajectories/django__django-11964.md) · [raw](agent/django__django-11964/django__django-11964.traj.json) |
+| django__django-11999 | 15 min - 1 hour | no patch (agent stopped: RepeatedFormatError) | 17 | 2745 | 24.9 | [conversation](trajectories/django__django-11999.md) · [raw](agent/django__django-11999/django__django-11999.traj.json) |
+| django__django-12039 | 15 min - 1 hour | no patch (agent stopped: RepeatedFormatError) | 36 | 17276 | 196.4 | [conversation](trajectories/django__django-12039.md) · [raw](agent/django__django-12039/django__django-12039.traj.json) |
+| django__django-12050 | 15 min - 1 hour | resolved | 22 | 4312 | 48.9 | [conversation](trajectories/django__django-12050.md) · [raw](agent/django__django-12050/django__django-12050.traj.json) · [test output](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/django__django-12050/test_output.txt) · [grade](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/django__django-12050/report.json) |
+| django__django-12143 | 15 min - 1 hour | resolved | 28 | 5734 | 74.9 | [conversation](trajectories/django__django-12143.md) · [raw](agent/django__django-12143/django__django-12143.traj.json) · [test output](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/django__django-12143/test_output.txt) · [grade](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/django__django-12143/report.json) |
+| django__django-12155 | 15 min - 1 hour | no patch (agent stopped: RepeatedFormatError) | 20 | 11937 | 99.7 | [conversation](trajectories/django__django-12155.md) · [raw](agent/django__django-12155/django__django-12155.traj.json) |
+| django__django-12193 | <15 min fix | no patch (agent stopped: RepeatedFormatError) | 13 | 4572 | 26.8 | [conversation](trajectories/django__django-12193.md) · [raw](agent/django__django-12193/django__django-12193.traj.json) |
+| django__django-12209 | <15 min fix | resolved | 40 | 9394 | 122.8 | [conversation](trajectories/django__django-12209.md) · [raw](agent/django__django-12209/django__django-12209.traj.json) · [test output](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/django__django-12209/test_output.txt) · [grade](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/django__django-12209/report.json) |
+| django__django-12262 | 15 min - 1 hour | no patch (agent stopped: RepeatedFormatError) | 8 | 1831 | 16.1 | [conversation](trajectories/django__django-12262.md) · [raw](agent/django__django-12262/django__django-12262.traj.json) |
+| django__django-12273 | 15 min - 1 hour | tests failed (2 target test(s) still fail) | 62 | 24628 | 300.0 | [conversation](trajectories/django__django-12273.md) · [raw](agent/django__django-12273/django__django-12273.traj.json) · [test output](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/django__django-12273/test_output.txt) · [grade](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/django__django-12273/report.json) |
+| django__django-12276 | <15 min fix | no patch (agent stopped: RepeatedFormatError) | 15 | 4481 | 41.2 | [conversation](trajectories/django__django-12276.md) · [raw](agent/django__django-12276/django__django-12276.traj.json) |
+| django__django-12304 | <15 min fix | patch failed to apply | 17 | 3856 | 56.0 | [conversation](trajectories/django__django-12304.md) · [raw](agent/django__django-12304/django__django-12304.traj.json) · [test output](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/django__django-12304/test_output.txt) · [grade](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/django__django-12304/report.json) |
+| django__django-12308 | <15 min fix | no patch (agent stopped: RepeatedFormatError) | 9 | 1490 | 12.7 | [conversation](trajectories/django__django-12308.md) · [raw](agent/django__django-12308/django__django-12308.traj.json) |
+| django__django-12325 | 1-4 hours | no patch (agent stopped: RepeatedFormatError) | 22 | 3409 | 26.7 | [conversation](trajectories/django__django-12325.md) · [raw](agent/django__django-12325/django__django-12325.traj.json) |
+| django__django-12406 | 15 min - 1 hour | no patch (agent stopped: RepeatedFormatError) | 24 | 2714 | 32.5 | [conversation](trajectories/django__django-12406.md) · [raw](agent/django__django-12406/django__django-12406.traj.json) |
+| django__django-12708 | 1-4 hours | no patch (agent stopped: RepeatedFormatError) | 27 | 6561 | 80.8 | [conversation](trajectories/django__django-12708.md) · [raw](agent/django__django-12708/django__django-12708.traj.json) |
+| django__django-12713 | 15 min - 1 hour | no patch (agent stopped: RepeatedFormatError) | 5 | 852 | 5.6 | [conversation](trajectories/django__django-12713.md) · [raw](agent/django__django-12713/django__django-12713.traj.json) |
+| django__django-12774 | 15 min - 1 hour | no patch (agent stopped: RepeatedFormatError) | 25 | 5085 | 56.2 | [conversation](trajectories/django__django-12774.md) · [raw](agent/django__django-12774/django__django-12774.traj.json) |
+| django__django-9296 | <15 min fix | resolved | 18 | 3672 | 45.3 | [conversation](trajectories/django__django-9296.md) · [raw](agent/django__django-9296/django__django-9296.traj.json) · [test output](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/django__django-9296/test_output.txt) · [grade](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/django__django-9296/report.json) |
+| sphinx-doc__sphinx-10323 | <15 min fix | resolved | 29 | 11111 | 137.3 | [conversation](trajectories/sphinx-doc__sphinx-10323.md) · [raw](agent/sphinx-doc__sphinx-10323/sphinx-doc__sphinx-10323.traj.json) · [test output](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/sphinx-doc__sphinx-10323/test_output.txt) · [grade](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/sphinx-doc__sphinx-10323/report.json) |
+| sphinx-doc__sphinx-10435 | <15 min fix | no patch (agent stopped: RepeatedFormatError) | 42 | 13660 | 157.4 | [conversation](trajectories/sphinx-doc__sphinx-10435.md) · [raw](agent/sphinx-doc__sphinx-10435/sphinx-doc__sphinx-10435.traj.json) |
+| sphinx-doc__sphinx-10466 | 15 min - 1 hour | resolved | 33 | 8854 | 110.9 | [conversation](trajectories/sphinx-doc__sphinx-10466.md) · [raw](agent/sphinx-doc__sphinx-10466/sphinx-doc__sphinx-10466.traj.json) · [test output](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/sphinx-doc__sphinx-10466/test_output.txt) · [grade](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/sphinx-doc__sphinx-10466/report.json) |
+| sphinx-doc__sphinx-10673 | 15 min - 1 hour | tests failed (1 target test(s) still fail) | 75 | 14082 | 168.8 | [conversation](trajectories/sphinx-doc__sphinx-10673.md) · [raw](agent/sphinx-doc__sphinx-10673/sphinx-doc__sphinx-10673.traj.json) · [test output](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/sphinx-doc__sphinx-10673/test_output.txt) · [grade](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/sphinx-doc__sphinx-10673/report.json) |
+| sphinx-doc__sphinx-11510 | 1-4 hours | no patch (agent stopped: RepeatedFormatError) | 44 | 6298 | 84.0 | [conversation](trajectories/sphinx-doc__sphinx-11510.md) · [raw](agent/sphinx-doc__sphinx-11510/sphinx-doc__sphinx-11510.traj.json) |
+| sphinx-doc__sphinx-7590 | >4 hours | no patch (agent stopped: RepeatedFormatError) | 16 | 2854 | 19.7 | [conversation](trajectories/sphinx-doc__sphinx-7590.md) · [raw](agent/sphinx-doc__sphinx-7590/sphinx-doc__sphinx-7590.traj.json) |
+| sphinx-doc__sphinx-7748 | 15 min - 1 hour | no patch (agent stopped: RepeatedFormatError) | 18 | 4493 | 42.3 | [conversation](trajectories/sphinx-doc__sphinx-7748.md) · [raw](agent/sphinx-doc__sphinx-7748/sphinx-doc__sphinx-7748.traj.json) |
+| sphinx-doc__sphinx-7757 | 15 min - 1 hour | resolved | 43 | 18305 | 225.0 | [conversation](trajectories/sphinx-doc__sphinx-7757.md) · [raw](agent/sphinx-doc__sphinx-7757/sphinx-doc__sphinx-7757.traj.json) · [test output](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/sphinx-doc__sphinx-7757/test_output.txt) · [grade](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/sphinx-doc__sphinx-7757/report.json) |
+| sphinx-doc__sphinx-7985 | 15 min - 1 hour | no patch (agent stopped: RepeatedFormatError) | 34 | 12652 | 147.6 | [conversation](trajectories/sphinx-doc__sphinx-7985.md) · [raw](agent/sphinx-doc__sphinx-7985/sphinx-doc__sphinx-7985.traj.json) |
+| sphinx-doc__sphinx-8035 | 15 min - 1 hour | no patch (agent stopped: RepeatedFormatError) | 16 | 2245 | 24.8 | [conversation](trajectories/sphinx-doc__sphinx-8035.md) · [raw](agent/sphinx-doc__sphinx-8035/sphinx-doc__sphinx-8035.traj.json) |
+| sphinx-doc__sphinx-8056 | 15 min - 1 hour | no patch (agent stopped: RepeatedFormatError) | 30 | 6742 | 75.5 | [conversation](trajectories/sphinx-doc__sphinx-8056.md) · [raw](agent/sphinx-doc__sphinx-8056/sphinx-doc__sphinx-8056.traj.json) |
+| sphinx-doc__sphinx-8265 | 15 min - 1 hour | no patch (agent stopped: RepeatedFormatError) | 34 | 6053 | 77.6 | [conversation](trajectories/sphinx-doc__sphinx-8265.md) · [raw](agent/sphinx-doc__sphinx-8265/sphinx-doc__sphinx-8265.traj.json) |
+| sphinx-doc__sphinx-8269 | <15 min fix | no patch (agent stopped: RepeatedFormatError) | 32 | 5767 | 68.7 | [conversation](trajectories/sphinx-doc__sphinx-8269.md) · [raw](agent/sphinx-doc__sphinx-8269/sphinx-doc__sphinx-8269.traj.json) |
+| sphinx-doc__sphinx-8475 | <15 min fix | resolved | 35 | 7824 | 100.6 | [conversation](trajectories/sphinx-doc__sphinx-8475.md) · [raw](agent/sphinx-doc__sphinx-8475/sphinx-doc__sphinx-8475.traj.json) · [test output](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/sphinx-doc__sphinx-8475/test_output.txt) · [grade](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/sphinx-doc__sphinx-8475/report.json) |
+| sphinx-doc__sphinx-8548 | 1-4 hours | tests failed (1 target test(s) still fail; 1 previously passing test(s) broken) | 62 | 14970 | 186.5 | [conversation](trajectories/sphinx-doc__sphinx-8548.md) · [raw](agent/sphinx-doc__sphinx-8548/sphinx-doc__sphinx-8548.traj.json) · [test output](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/sphinx-doc__sphinx-8548/test_output.txt) · [grade](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/sphinx-doc__sphinx-8548/report.json) |
+| sphinx-doc__sphinx-8551 | 15 min - 1 hour | no patch (agent stopped: RepeatedFormatError) | 44 | 9754 | 130.8 | [conversation](trajectories/sphinx-doc__sphinx-8551.md) · [raw](agent/sphinx-doc__sphinx-8551/sphinx-doc__sphinx-8551.traj.json) |
+| sphinx-doc__sphinx-8638 | 15 min - 1 hour | no patch (agent stopped: RepeatedFormatError) | 41 | 5795 | 63.8 | [conversation](trajectories/sphinx-doc__sphinx-8638.md) · [raw](agent/sphinx-doc__sphinx-8638/sphinx-doc__sphinx-8638.traj.json) |
+| sphinx-doc__sphinx-8721 | <15 min fix | resolved | 22 | 4145 | 58.5 | [conversation](trajectories/sphinx-doc__sphinx-8721.md) · [raw](agent/sphinx-doc__sphinx-8721/sphinx-doc__sphinx-8721.traj.json) · [test output](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/sphinx-doc__sphinx-8721/test_output.txt) · [grade](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/sphinx-doc__sphinx-8721/report.json) |
+| sphinx-doc__sphinx-9229 | 1-4 hours | no patch (agent stopped: RepeatedFormatError) | 44 | 12416 | 128.7 | [conversation](trajectories/sphinx-doc__sphinx-9229.md) · [raw](agent/sphinx-doc__sphinx-9229/sphinx-doc__sphinx-9229.traj.json) |
+| sphinx-doc__sphinx-9230 | <15 min fix | no patch (agent stopped: RepeatedFormatError) | 32 | 6121 | 80.7 | [conversation](trajectories/sphinx-doc__sphinx-9230.md) · [raw](agent/sphinx-doc__sphinx-9230/sphinx-doc__sphinx-9230.traj.json) |
+| sphinx-doc__sphinx-9281 | <15 min fix | tests failed (1 target test(s) still fail) | 53 | 9406 | 113.9 | [conversation](trajectories/sphinx-doc__sphinx-9281.md) · [raw](agent/sphinx-doc__sphinx-9281/sphinx-doc__sphinx-9281.traj.json) · [test output](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/sphinx-doc__sphinx-9281/test_output.txt) · [grade](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/sphinx-doc__sphinx-9281/report.json) |
+| sphinx-doc__sphinx-9320 | <15 min fix | resolved | 24 | 6153 | 90.1 | [conversation](trajectories/sphinx-doc__sphinx-9320.md) · [raw](agent/sphinx-doc__sphinx-9320/sphinx-doc__sphinx-9320.traj.json) · [test output](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/sphinx-doc__sphinx-9320/test_output.txt) · [grade](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/sphinx-doc__sphinx-9320/report.json) |
+| sphinx-doc__sphinx-9367 | <15 min fix | resolved | 27 | 8204 | 98.2 | [conversation](trajectories/sphinx-doc__sphinx-9367.md) · [raw](agent/sphinx-doc__sphinx-9367/sphinx-doc__sphinx-9367.traj.json) · [test output](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/sphinx-doc__sphinx-9367/test_output.txt) · [grade](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/sphinx-doc__sphinx-9367/report.json) |
+| sphinx-doc__sphinx-9461 | 1-4 hours | tests failed (3 target test(s) still fail) | 61 | 20157 | 155.1 | [conversation](trajectories/sphinx-doc__sphinx-9461.md) · [raw](agent/sphinx-doc__sphinx-9461/sphinx-doc__sphinx-9461.traj.json) · [test output](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/sphinx-doc__sphinx-9461/test_output.txt) · [grade](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/sphinx-doc__sphinx-9461/report.json) |
+| sphinx-doc__sphinx-9698 | <15 min fix | resolved | 29 | 4772 | 51.5 | [conversation](trajectories/sphinx-doc__sphinx-9698.md) · [raw](agent/sphinx-doc__sphinx-9698/sphinx-doc__sphinx-9698.traj.json) · [test output](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/sphinx-doc__sphinx-9698/test_output.txt) · [grade](logs/run_evaluation/20261209-111450/hosted_vllm__qwen3.6-35b-a3b-fp8/sphinx-doc__sphinx-9698/report.json) |
+
+## Files
+
+| File | What it holds |
+|---|---|
+| `results.csv` | one row per task: result, why it failed, steps, tokens, largest prompt, time, patch size next to the reference fix's size |
+| `summary.json` | the totals above as numbers |
+| `trajectories/<task>.md` | the agent's whole conversation, readable: the issue, each step's reasoning, command and output, and the patch |
+| `agent/<task>/<task>.traj.json` | the same conversation raw, with every API response and its token counts |
+| `agent/preds.json` | the patch submitted for every task |
+| `logs/run_evaluation/…/<task>/` | the grader's work: `patch.diff`, `eval.sh` (the test commands), `test_output.txt`, `report.json` |
+| `config.yaml`, `meta.json`, `instance_ids.txt` | the exact settings and task list of this run |
+| `agent.log`, `grade.log` | console output of both stages |

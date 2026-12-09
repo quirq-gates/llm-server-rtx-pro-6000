@@ -1,0 +1,46 @@
+diff --git a/sphinx/directives/other.py b/sphinx/directives/other.py
+index 35e16e623..b64449855 100644
+--- a/sphinx/directives/other.py
++++ b/sphinx/directives/other.py
+@@ -118,6 +118,14 @@ class TocTree(SphinxDirective):
+                 docname = docname_join(self.env.docname, docname)
+                 if url_re.match(ref) or ref == 'self':
+                     toctree['entries'].append((title, ref))
++                elif docname in ('genindex', 'py-modindex', 'modindex', 'search'):
++                    # Special pages like genindex, py-modindex, and search are not
++                    # regular documents but are handled by the builder.
++                    # Normalize modindex to py-modindex
++                    if docname == 'modindex':
++                        docname = 'py-modindex'
++                    toctree['entries'].append((title, docname))
++                    toctree['includefiles'].append(docname)
+                 elif docname not in self.env.found_docs:
+                     if excluded(self.env.doc2path(docname, False)):
+                         message = __('toctree contains reference to excluded document %r')
+diff --git a/sphinx/environment/adapters/toctree.py b/sphinx/environment/adapters/toctree.py
+index 9678e3c7c..48481a303 100644
+--- a/sphinx/environment/adapters/toctree.py
++++ b/sphinx/environment/adapters/toctree.py
+@@ -146,6 +146,22 @@ class TocTree:
+                                            ref, ' <- '.join(parents),
+                                            location=ref, type='toc', subtype='circular')
+                             continue
++                        # Special pages like genindex, py-modindex, and search are handled
++                        # by the builder, not as regular documents.
++                        if ref in ('genindex', 'py-modindex', 'modindex', 'search'):
++                            # modindex is an alias for py-modindex
++                            if ref == 'modindex':
++                                ref = 'py-modindex'
++                            if title is None:
++                                title = ref
++                            reference = nodes.reference('', '', internal=True,
++                                                        refuri=ref,
++                                                        anchorname='',
++                                                        *[nodes.Text(title)])
++                            para = addnodes.compact_paragraph('', '', reference)
++                            item = nodes.list_item('', para)
++                            toc = nodes.bullet_list('', item)
++                            continue
+                         refdoc = ref
+                         toc = self.env.tocs[ref].deepcopy()
+                         maxdepth = self.env.metadata[ref].get('tocdepth', 0)

@@ -1,0 +1,61 @@
+No patch.txt found, showing git diff instead:
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index ddfd2b365..04f79660c 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -651,6 +651,19 @@ class Documenter:
+             return False, [(m.name, m.value) for m in members.values()
+                            if m.directly_defined]
+ 
++    def _is_documented_in_parent_class(self, namespace: str, membername: str, attr_docs: Dict[Tuple[str, str], List[str]]) -> bool:
++        """Check if member is documented in parent class namespaces."""
++        if not inspect.isclass(self.object):
++            return False
++        for cls in self.object.__mro__:
++            try:
++                cls_name = cls.__module__ + '.' + cls.__name__
++                if (cls_name, membername) in attr_docs:
++                    return True
++            except (AttributeError, TypeError):
++                pass
++        return False
++
+     def filter_members(self, members: ObjectMembers, want_all: bool
+                        ) -> List[Tuple[str, Any, bool]]:
+         """Filter the given member list.
+@@ -746,7 +759,8 @@ class Documenter:
+                         keep = has_doc or self.options.undoc_members
+                 else:
+                     keep = False
+-            elif (namespace, membername) in attr_docs:
++            elif ((namespace, membername) in attr_docs or 
++                  self._is_documented_in_parent_class(namespace, membername, attr_docs)):
+                 if want_all and isprivate:
+                     if self.options.private_members is None:
+                         keep = False
+diff --git a/sphinx/ext/autodoc/importer.py b/sphinx/ext/autodoc/importer.py
+index d6e73d36a..36083204e 100644
+--- a/sphinx/ext/autodoc/importer.py
++++ b/sphinx/ext/autodoc/importer.py
+@@ -309,11 +309,16 @@ def get_class_members(subject: Any, objpath: List[str], attrgetter: Callable,
+ 
+     if analyzer:
+         # append instance attributes (cf. self.attr1) if analyzer knows
+-        namespace = '.'.join(objpath)
+-        for (ns, name), docstring in analyzer.attr_docs.items():
+-            if namespace == ns and name not in members:
+-                members[name] = ClassAttribute(subject, name, INSTANCEATTR,
+-                                               '\n'.join(docstring))
++        # check all parent class namespaces for inherited attributes
++        for cls in getmro(subject):
++            try:
++                cls_name = cls.__module__ + '.' + cls.__name__
++                for (ns, name), docstring in analyzer.attr_docs.items():
++                    if name not in members and ns == cls_name:
++                        members[name] = ClassAttribute(subject, name, INSTANCEATTR,
++                                                       '\n'.join(docstring))
++            except (AttributeError, TypeError):
++                pass
+ 
+     return members
+ 

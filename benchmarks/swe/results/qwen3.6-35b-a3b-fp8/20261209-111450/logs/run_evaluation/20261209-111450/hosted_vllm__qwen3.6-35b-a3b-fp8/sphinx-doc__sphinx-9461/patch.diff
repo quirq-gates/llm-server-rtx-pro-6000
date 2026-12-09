@@ -1,0 +1,47 @@
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index 1cecb1f79..31de2f488 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -31,7 +31,7 @@ from sphinx.locale import _, __
+ from sphinx.pycode import ModuleAnalyzer, PycodeError
+ from sphinx.util import inspect, logging
+ from sphinx.util.docstrings import prepare_docstring, separate_metadata
+-from sphinx.util.inspect import (evaluate_signature, getdoc, object_description, safe_getattr,
++from sphinx.util.inspect import (evaluate_signature, getdoc, object_description, safe_getattr, unwrap_all,
+                                  stringify_signature)
+ from sphinx.util.typing import OptionSpec, get_type_hints, restify
+ from sphinx.util.typing import stringify as stringify_typehint
+@@ -2676,6 +2676,11 @@ class PropertyDocumenter(DocstringStripSignatureMixin, ClassLevelDocumenter):  #
+         if inspect.isabstractmethod(self.object):
+             self.add_line('   :abstractmethod:', sourcename)
+ 
++        # In Python 3.9+, classmethod/staticmethod can wrap property.
++        # Unwrap to access fget.
++        obj = unwrap_all(self.object)
++        if obj is not self.object:
++            self.object = obj
+         if safe_getattr(self.object, 'fget', None) and self.config.autodoc_typehints != 'none':
+             try:
+                 signature = inspect.signature(self.object.fget,
+diff --git a/sphinx/util/inspect.py b/sphinx/util/inspect.py
+index 23dd9e930..027a74bfa 100644
+--- a/sphinx/util/inspect.py
++++ b/sphinx/util/inspect.py
+@@ -390,7 +390,16 @@ def isproperty(obj: Any) -> bool:
+         if isinstance(obj, cached_property):
+             return True
+ 
+-    return isinstance(obj, property)
++    if isinstance(obj, property):
++        return True
++    
++    # In Python 3.9+, classmethod/staticmethod can wrap property
++    # Check if obj has __wrapped__ attribute pointing to a property
++    if hasattr(obj, '__wrapped__'):
++        if isinstance(obj.__wrapped__, property):
++            return True
++    
++    return False
+ 
+ 
+ def isgenericalias(obj: Any) -> bool:
