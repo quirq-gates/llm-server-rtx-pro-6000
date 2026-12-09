@@ -212,9 +212,11 @@ MODEL=qwen4-35b-a3b ./run_swe.sh       # ~45 min agent + ~2 min grading with 8 t
 |---|---|---|
 | Qwen4-35B-A3B (thinking on) | **35 of 50 (70%)** | 43 min |
 | Qwen3.5-9B | 17 of 50 | 35 min |
+| Qwen3.5-4B | 17 of 50 | 30 min |
 | Gemma-4-26B-A4B | 17 of 50 | 63 min |
 | Qwen3.6-35B-A3B-FP8 | 14 of 50 | 12 min |
 | gpt-oss-120b (reasoning medium) | 12 of 50 | 39 min |
+| phonellm-mini-alpha-2 | 3 of 50 | 32 min |
 | gpt-oss-20b (reasoning medium) | 1 of 50 | 1 min |
 
 Most of the gap below Qwen4 is the text-mode reply format, not coding: see the

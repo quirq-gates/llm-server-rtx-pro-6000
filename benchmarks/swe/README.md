@@ -112,14 +112,16 @@ Each folder has its own `README.md` with the score, a row per task and links to 
 |---|---|---|---|---|---|
 | Qwen4-35B-A3B | [20261209-003133](results/qwen4-35b-a3b/20261209-003133/) | text | **35 of 50 (70%)** | 43 min | 10 patches failed the tests; 5 tasks ended after 3 badly formatted replies in a row |
 | Qwen3.5-9B | [20261209-123935](results/qwen3.5-9b/20261209-123935/) | text | **17 of 50 (34%)** | 35 min | mostly real misses: 26 patches failed the tests, 6 did not apply, 1 no patch |
+| Qwen3.5-4B | [20261209-155303](results/qwen3.5-4b/20261209-155303/) | text | **17 of 50 (34%)** | 30 min | real misses: 28 patches failed the tests, 2 did not apply, 3 no patch |
 | Gemma-4-26B-A4B | [20261209-113113](results/gemma-4-26b-a4b/20261209-113113/) | text | **17 of 50 (34%)** | 63 min | 17 patches failed the tests; 16 tasks ended without a patch, 13 of them on format |
 | Qwen3.6-35B-A3B-FP8 | [20261209-111450](results/qwen3.6-35b-a3b-fp8/20261209-111450/) | text | **14 of 50 (28%)** | 12 min | 29 tasks ended without a patch, all on format: it often writes ` ```bash ` instead of ` ```mswea_bash_command ` |
 | gpt-oss-120b | [20261209-102656](results/gpt-oss-120b/20261209-102656/) | text | **12 of 50 (24%)** | 39 min | 30 without a patch, 27 of them on format: several commands per reply, literal `\n` instead of line breaks |
+| phonellm-mini-alpha-2 | [20261209-151610](results/phonellm-mini-alpha-2/20261209-151610/) | text | **3 of 50 (6%)** | 32 min | 19 patches did not apply, 16 failed the tests, 12 no patch (9 submitted nothing, 2 on format, 1 ran past its context window) |
 | gpt-oss-20b | [20261209-110852](results/gpt-oss-20b/20261209-110852/) | text | **1 of 50 (2%)** | 1 min | 49 without a patch: it answers with its trained tool call (`{"cmd":["bash","-lc",...]}`), which the server puts in the reasoning field, so the reply is empty |
 
 **Most of the spread is format, not coding.** In text mode a task ends after 3 rejected replies in
 a row, so a model that does not copy the ` ```mswea_bash_command ` block exactly loses tasks it
-never really attempted. Qwen3.5-9B is the one model whose failures are almost all real attempts.
+never really attempted. Qwen3.5-9B, Qwen3.5-4B and phonellm-mini are the models whose failures are almost all real attempts.
 
 **Tool-calling mode for gpt-oss** (`MODE=tools`, a `bash` tool through the API, servers in
 [`servers/`](servers/)) failed its 2-task smoke test on both models
