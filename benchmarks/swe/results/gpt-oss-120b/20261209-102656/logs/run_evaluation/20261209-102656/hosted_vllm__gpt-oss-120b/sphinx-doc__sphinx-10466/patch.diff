@@ -1,0 +1,30 @@
+===PATCH===
+--- a/sphinx/builders/gettext.py
++++ b/sphinx/builders/gettext.py
+@@
+ class Message:
+@@
+-    def __init__(self, text: str, locations: List[Tuple[str, int]], uuids: List[str]):
+-        self.text = text
+-        self.locations = locations
+-        self.uuids = uuids
++    def __init__(self, text: str, locations: List[Tuple[str, int]], uuids: List[str]):
++        """
++        Initialise a Message instance.
++
++        locations may contain duplicate (source, line) pairs when the same
++        message appears multiple times in the same file (e.g., due to node
++        replication). Duplicate entries cause repeated #: lines in the
++        generated .pot file. To avoid this, we deduplicate while preserving the
++        original order.
++        """
++        self.text = text
++        # Preserve order while removing duplicates
++        seen: set = set()
++        uniq_locations: List[Tuple[str, int]] = []
++        for loc in locations:
++            if loc not in seen:
++                seen.add(loc)
++                uniq_locations.append(loc)
++        self.locations = uniq_locations
++        self.uuids = uuids

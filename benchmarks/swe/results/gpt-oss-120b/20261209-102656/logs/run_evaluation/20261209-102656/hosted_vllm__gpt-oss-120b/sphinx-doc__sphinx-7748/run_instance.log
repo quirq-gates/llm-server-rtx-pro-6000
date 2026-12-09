@@ -1,0 +1,154 @@
+2026-12-09 11:06:01,263 - INFO - Creating container for sphinx-doc__sphinx-7748...
+2026-12-09 11:06:01,303 - INFO - Container for sphinx-doc__sphinx-7748 created: 30fb677c0229e3a262120b5d69cc7e571b53dab94f776611e6f24d537f5457d4
+2026-12-09 11:06:01,876 - INFO - Container for sphinx-doc__sphinx-7748 started: 30fb677c0229e3a262120b5d69cc7e571b53dab94f776611e6f24d537f5457d4
+2026-12-09 11:06:01,876 - INFO - Intermediate patch for sphinx-doc__sphinx-7748 written to logs/run_evaluation/20261209-102656/hosted_vllm__gpt-oss-120b/sphinx-doc__sphinx-7748/patch.diff, now applying to container...
+2026-12-09 11:06:01,946 - INFO - >>>>> Applied Patch:
+Checking patch sphinx/ext/autodoc/__init__.py...
+Applied patch sphinx/ext/autodoc/__init__.py cleanly.
+
+2026-12-09 11:06:02,093 - INFO - Git diff before:
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index f8e4be999..499e5bb76 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -1045,28 +1045,46 @@ class DocstringSignatureMixin:
+         docstrings = self.get_doc()
+         self._new_docstrings = docstrings[:]
+         result = None
++        # ``_find_signature`` extracts signature(s) that appear at the beginning of a docstring.
++        # The original implementation stopped after the first matching line, which prevented
++        # handling of overloaded methods where multiple signatures are listed consecutively.
++        # This updated logic collects all consecutive signature lines, joins their argument
++        # parts with newlines, and returns the combined result.
+         for i, doclines in enumerate(docstrings):
+             # no lines in docstring, no match
+             if not doclines:
+                 continue
+-            # match first line of docstring against signature RE
+-            match = py_ext_sig_re.match(doclines[0])
+-            if not match:
+-                continue
+-            exmod, path, base, args, retann = match.groups()
+-            # the base name must match ours
+-            valid_names = [self.objpath[-1]]  # type: ignore
+-            if isinstance(self, ClassDocumenter):
+-                valid_names.append('__init__')
+-                if hasattr(self.object, '__mro__'):
+-                    valid_names.extend(cls.__name__ for cls in self.object.__mro__)
+-            if base not in valid_names:
++
++            sig_args: list[str] = []
++            sig_retann: str | None = None
++            # Iterate over lines until a non‑signature line is encountered.
++            for line in doclines:
++                match = py_ext_sig_re.match(line)
++                if not match:
++                    break
++                exmod, path, base, args, retann = match.groups()
++                # Validate the base name matches ours
++                valid_names = [self.objpath[-1]]  # type: ignore
++                if isinstance(self, ClassDocumenter):
++                    valid_names.append('__init__')
++                    if hasattr(self.object, '__mro__'):
++                        valid_names.extend(cls.__name__ for cls in self.object.__mro__)
++                if base not in valid_names:
++                    continue
++                sig_args.append(args)
++                if sig_retann is None:
++                    sig_retann = retann
++
++            if not sig_args:
++                # No matching signature lines in this docstring block.
+                 continue
+-            # re-prepare docstring to ignore more leading indentation
++
++            # Re‑prepare docstring to ignore more leading indentation
+             tab_width = self.directive.state.document.settings.tab_width  # type: ignore
+-            self._new_docstrings[i] = prepare_docstring('\n'.join(doclines[1:]),
+-                                                        tabsize=tab_width)
+-            result = args, retann
++            consumed = len(sig_args)
++            self._new_docstrings[i] = prepare_docstring('\n'.join(doclines[consumed:]), tabsize=tab_width)
++            combined_args = '\n'.join(sig_args)
++            result = combined_args, sig_retann
+             # don't look any further
+             break
+         return result
+2026-12-09 11:06:02,093 - INFO - Eval script for sphinx-doc__sphinx-7748 written to logs/run_evaluation/20261209-102656/hosted_vllm__gpt-oss-120b/sphinx-doc__sphinx-7748/eval.sh; copying to container...
+2026-12-09 11:06:04,489 - INFO - Test runtime: 2.36 seconds
+2026-12-09 11:06:04,489 - INFO - Test output for sphinx-doc__sphinx-7748 written to logs/run_evaluation/20261209-102656/hosted_vllm__gpt-oss-120b/sphinx-doc__sphinx-7748/test_output.txt
+2026-12-09 11:06:04,529 - INFO - Git diff after:
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index f8e4be999..499e5bb76 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -1045,28 +1045,46 @@ class DocstringSignatureMixin:
+         docstrings = self.get_doc()
+         self._new_docstrings = docstrings[:]
+         result = None
++        # ``_find_signature`` extracts signature(s) that appear at the beginning of a docstring.
++        # The original implementation stopped after the first matching line, which prevented
++        # handling of overloaded methods where multiple signatures are listed consecutively.
++        # This updated logic collects all consecutive signature lines, joins their argument
++        # parts with newlines, and returns the combined result.
+         for i, doclines in enumerate(docstrings):
+             # no lines in docstring, no match
+             if not doclines:
+                 continue
+-            # match first line of docstring against signature RE
+-            match = py_ext_sig_re.match(doclines[0])
+-            if not match:
+-                continue
+-            exmod, path, base, args, retann = match.groups()
+-            # the base name must match ours
+-            valid_names = [self.objpath[-1]]  # type: ignore
+-            if isinstance(self, ClassDocumenter):
+-                valid_names.append('__init__')
+-                if hasattr(self.object, '__mro__'):
+-                    valid_names.extend(cls.__name__ for cls in self.object.__mro__)
+-            if base not in valid_names:
++
++            sig_args: list[str] = []
++            sig_retann: str | None = None
++            # Iterate over lines until a non‑signature line is encountered.
++            for line in doclines:
++                match = py_ext_sig_re.match(line)
++                if not match:
++                    break
++                exmod, path, base, args, retann = match.groups()
++                # Validate the base name matches ours
++                valid_names = [self.objpath[-1]]  # type: ignore
++                if isinstance(self, ClassDocumenter):
++                    valid_names.append('__init__')
++                    if hasattr(self.object, '__mro__'):
++                        valid_names.extend(cls.__name__ for cls in self.object.__mro__)
++                if base not in valid_names:
++                    continue
++                sig_args.append(args)
++                if sig_retann is None:
++                    sig_retann = retann
++
++            if not sig_args:
++                # No matching signature lines in this docstring block.
+                 continue
+-            # re-prepare docstring to ignore more leading indentation
++
++            # Re‑prepare docstring to ignore more leading indentation
+             tab_width = self.directive.state.document.settings.tab_width  # type: ignore
+-            self._new_docstrings[i] = prepare_docstring('\n'.join(doclines[1:]),
+-                                                        tabsize=tab_width)
+-            result = args, retann
++            consumed = len(sig_args)
++            self._new_docstrings[i] = prepare_docstring('\n'.join(doclines[consumed:]), tabsize=tab_width)
++            combined_args = '\n'.join(sig_args)
++            result = combined_args, sig_retann
+             # don't look any further
+             break
+         return result
+2026-12-09 11:06:04,529 - INFO - Grading answer for sphinx-doc__sphinx-7748...
+2026-12-09 11:06:04,532 - INFO - report: {'sphinx-doc__sphinx-7748': {'patch_is_None': False, 'patch_exists': True, 'patch_successfully_applied': True, 'resolved': False, 'infra_failure': False, 'tests_status': {'FAIL_TO_PASS': {'success': [], 'failure': ['tests/test_ext_autodoc_configs.py::test_autoclass_content_and_docstring_signature_init', 'tests/test_ext_autodoc_configs.py::test_autoclass_content_and_docstring_signature_both']}, 'PASS_TO_PASS': {'success': ['tests/test_ext_autodoc_configs.py::test_autoclass_content_class', 'tests/test_ext_autodoc_configs.py::test_autoclass_content_init', 'tests/test_ext_autodoc_configs.py::test_autoclass_content_both', 'tests/test_ext_autodoc_configs.py::test_autodoc_inherit_docstrings', 'tests/test_ext_autodoc_configs.py::test_autodoc_docstring_signature', 'tests/test_ext_autodoc_configs.py::test_autoclass_content_and_docstring_signature_class', 'tests/test_ext_autodoc_configs.py::test_mocked_module_imports', 'tests/test_ext_autodoc_configs.py::test_autodoc_typehints_signature', 'tests/test_ext_autodoc_configs.py::test_autodoc_typehints_none', 'tests/test_ext_autodoc_configs.py::test_autodoc_typehints_description', 'tests/test_ext_autodoc_configs.py::test_autodoc_default_options', 'tests/test_ext_autodoc_configs.py::test_autodoc_default_options_with_values'], 'failure': []}, 'FAIL_TO_FAIL': {'success': [], 'failure': []}, 'PASS_TO_FAIL': {'success': [], 'failure': []}}}}
+Result for sphinx-doc__sphinx-7748: resolved: False
+2026-12-09 11:06:04,533 - INFO - Attempting to stop container sweb.eval.sphinx-doc__sphinx-7748.20261209-102656...
+2026-12-09 11:06:19,863 - INFO - Container sweb.eval.sphinx-doc__sphinx-7748.20261209-102656 stopped successfully.
+2026-12-09 11:06:19,863 - INFO - Attempting to remove container sweb.eval.sphinx-doc__sphinx-7748.20261209-102656...
+2026-12-09 11:06:19,889 - INFO - Container sweb.eval.sphinx-doc__sphinx-7748.20261209-102656 removed successfully.

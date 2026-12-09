@@ -1,0 +1,34 @@
+diff --git a/sphinx/builders/linkcheck.py b/sphinx/builders/linkcheck.py
+index dd5317087..642511db7 100644
+--- a/sphinx/builders/linkcheck.py
++++ b/sphinx/builders/linkcheck.py
+@@ -268,12 +268,23 @@ class CheckExternalLinksBuilder(Builder):
+                 logger.info(darkgray('-ignored- ') + uri)
+             self.write_linkstat(linkstat)
+         elif status == 'local':
+-            logger.info(darkgray('-local-   ') + uri)
+-            self.write_entry('local', docname, filename, lineno, uri)
+-            self.write_linkstat(linkstat)
+-        elif status == 'working':
+-            logger.info(darkgreen('ok        ') + uri + info)
+-            self.write_linkstat(linkstat)
++            # Resolve the local link relative to the source file's location.
++            base_dir = path.dirname(filename)
++            target_path = path.normpath(path.join(base_dir, uri))
++            if path.isfile(target_path) or path.isdir(target_path):
++                # Target exists – treat as a working link.
++                logger.info(darkgreen('ok        ') + uri)
++                linkstat['status'] = 'working'
++                linkstat['info'] = ''
++                self.write_linkstat(linkstat)
++            else:
++                # Target does not exist – report as broken.
++                logger.info(red('broken    ') + uri + red(' - local file not found'))
++                linkstat['status'] = 'broken'
++                linkstat['info'] = 'local file not found'
++                self.write_entry('broken', docname, filename, lineno,
++                                 uri + ': local file not found')
++                self.write_linkstat(linkstat)
+         elif status == 'broken':
+             if self.app.quiet or self.app.warningiserror:
+                 logger.warning(__('broken link: %s (%s)'), uri, info,
