@@ -27,6 +27,12 @@ preds = json.load(open(f"{run}/agent/preds.json")) if os.path.exists(f"{run}/age
 reports = {}
 for p in glob.glob(f"{run}/logs/run_evaluation/*/*/*/report.json"):
     reports.update(json.load(open(p)))
+# The grader writes no report.json when a patch does not apply; it says so in its log.
+apply_failed = set()
+if os.path.exists(f"{run}/grade.log"):
+    for line in open(f"{run}/grade.log", errors="replace"):
+        if "Patch Apply Failed" in line and "Error in evaluation for " in line:
+            apply_failed.add(line.split("Error in evaluation for ")[1].split(":")[0].strip())
 
 
 def text(content):
@@ -40,6 +46,8 @@ def outcome(iid, exit_status, patch):
     if not patch or not patch.strip():
         return "no patch", "the agent finished without submitting a change" if exit_status == "Submitted" else f"agent stopped: {exit_status}"
     if r is None:
+        if iid in apply_failed:
+            return "patch failed to apply", "git apply rejected the patch"
         return "not graded", "no grader report"
     if r.get("resolved"):
         return "resolved", ""
@@ -113,7 +121,11 @@ for iid in ids:
             if reason:
                 out.append("<details><summary>model reasoning</summary>\n\n```\n" + reason.strip() + "\n```\n</details>\n")
             out.append(body.strip() + "\n")
-        elif role == "user":
+            for a in m.get("extra", {}).get("actions") or []:
+                cmd = a.get("command", "") if isinstance(a, dict) else str(a)
+                if cmd and cmd not in body:  # tool-calling mode: the command is in the tool call
+                    out.append("Tool call `bash`:\n\n```bash\n" + cmd.strip() + "\n```\n")
+        elif role == "user" or role == "tool":
             if m.get("extra", {}).get("interrupt_type") == "FormatError":
                 step += 1
                 out.append(f"## Step {step}: format error\n\nThe model wrote:\n\n````\n{m['extra'].get('model_response','').strip()}\n````\n\nThe harness replied:\n\n````\n{body.strip()}\n````\n")
@@ -155,6 +167,7 @@ for r in rows:
     outcomes[r["result"]] += 1
 summary = {
     **{k: meta[k] for k in ("model", "started", "extra_body", "workers", "step_limit", "max_tokens")},
+    "mode": meta.get("mode", "text"),
     "tasks": len(rows), "resolved": len(solved),
     "resolved_pct": round(100 * len(solved) / len(rows), 1) if rows else 0,
     "outcomes": dict(outcomes),
@@ -175,7 +188,7 @@ L = [f"# SWE-bench Verified Mini: {meta['model']}, run {name}\n",
      f"**{len(solved)} of {len(rows)} tasks resolved ({summary['resolved_pct']}%).** "
      f"Agent time {agent_s // 60 if agent_s else '?'} min with {meta['workers']} tasks at once; grading {grade_s // 60 if grade_s else '?'} min.\n",
      f"Started {meta['started']} UTC on {meta['gpu']}, vLLM image `{meta['image']}`. "
-     f"Agent: {meta['agent']}, at most {meta['step_limit']} steps per task and {meta['max_tokens']} tokens per reply. "
+     f"Agent: {meta['agent']}, {meta.get('mode', 'text')} mode, at most {meta['step_limit']} steps per task and {meta['max_tokens']} tokens per reply. "
      f"Extra request body: `{json.dumps(meta['extra_body'])}`. Grader: {meta['grader']}.\n",
      "How the benchmark works and what every file means: [the guide](../../../README.md).\n",
      "## By difficulty\n", "| Difficulty (time a human would need) | Resolved |", "|---|---|"]

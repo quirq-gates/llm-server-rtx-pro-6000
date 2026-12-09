@@ -4,8 +4,7 @@
 #   MODEL=gpt-oss-120b EXTRA_BODY='{"reasoning_effort":"medium"}' ./run_swe.sh
 #
 # Steps:
-#   1. mini-SWE-agent (text mode: the model writes one bash command per turn in a fenced block)
-#      works on each task inside the task's official SWE-bench Docker image, talking to the
+#   1. mini-SWE-agent works on each task inside the task's official SWE-bench Docker image, talking to the
 #      vLLM server on 127.0.0.1:8000. Its final `git diff` is the prediction.
 #   2. The official SWE-bench grader applies each prediction to a fresh container and runs the
 #      tests: FAIL_TO_PASS must now pass, PASS_TO_PASS must still pass.
@@ -18,6 +17,11 @@
 #   SLICE        subset of the 50 tasks, e.g. 0:2 for a smoke test (default: all)
 #   STEP_LIMIT   max agent turns per task (default 250, as on swebench.com's bash-only board)
 #   MAX_TOKENS   max tokens per model reply (default 16384)
+#   MODE         text (default): the model writes exactly one bash command per reply in a fenced
+#                ```mswea_bash_command block (swebench_backticks.yaml); works with any server.
+#                tools: the model calls a `bash` tool through the API's tool calling, one or more
+#                calls per reply (swebench.yaml); the server needs --enable-auto-tool-choice and
+#                the model's --tool-call-parser.
 #   RUN_LABEL    optional suffix for the results folder name
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -34,6 +38,12 @@ WORKERS=${WORKERS:-8}
 SLICE=${SLICE:-}
 STEP_LIMIT=${STEP_LIMIT:-250}
 MAX_TOKENS=${MAX_TOKENS:-16384}
+MODE=${MODE:-text}
+case $MODE in
+  text)  BASE_CONFIG=swebench_backticks.yaml; MODEL_CLASS=litellm_textbased ;;
+  tools) BASE_CONFIG=swebench.yaml;           MODEL_CLASS=litellm ;;
+  *) echo "MODE must be text or tools" >&2; exit 1 ;;
+esac
 RUN="$(date -u +%Y%m%d-%H%M%S)${RUN_LABEL:+-$RUN_LABEL}"
 OUT="$HERE/results/$MODEL/$RUN"
 mkdir -p "$OUT"
@@ -43,7 +53,7 @@ FILTER="^($(paste -sd'|' "$OUT/instance_ids.txt"))\$"
 served=$(curl -sf $API/models | python3 -c 'import sys,json;print(" ".join(m["id"] for m in json.load(sys.stdin)["data"]))')
 [[ " $served " == *" $MODEL "* ]] || { echo "server serves '$served', not '$MODEL'" >&2; exit 1; }
 
-# The run's own config: the stock text-mode SWE-bench config plus this server and these limits.
+# The run's own config: the stock SWE-bench config for this mode plus this server and these limits.
 python3 - "$OUT/config.yaml" <<EOF
 import json, sys
 cfg = {
@@ -52,7 +62,7 @@ cfg = {
   # (upstream commits, newer releases) instead of writing it.
   "environment": {"run_args": ["--rm", "--network", "none"]},
   "model": {
-    "model_class": "litellm_textbased",
+    "model_class": "$MODEL_CLASS",
     "model_name": "hosted_vllm/$MODEL",
     "cost_tracking": "ignore_errors",
     "model_kwargs": {"api_base": "$API", "api_key": "none", "max_tokens": $MAX_TOKENS,
@@ -69,17 +79,17 @@ gpu = subprocess.run(["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"]
 json.dump({"benchmark": "swe-bench-verified-mini", "dataset": "$DATASET", "split": "test",
            "model": "$MODEL", "started": "$RUN"[:15], "gpu": gpu, "image": "$image",
            "extra_body": json.loads('$EXTRA_BODY'), "workers": $WORKERS, "slice": "$SLICE" or None, "tasks": $(wc -l < "$OUT/instance_ids.txt"),
-           "step_limit": $STEP_LIMIT, "max_tokens": $MAX_TOKENS, "container_network": "none",
-           "agent": "mini-swe-agent $("$VENV/python" -c 'import importlib.metadata as m;print(m.version("mini-swe-agent"))') (swebench_backticks.yaml)",
+           "step_limit": $STEP_LIMIT, "max_tokens": $MAX_TOKENS, "container_network": "none", "mode": "$MODE",
+           "agent": "mini-swe-agent $("$VENV/python" -c 'import importlib.metadata as m;print(m.version("mini-swe-agent"))') ($BASE_CONFIG)",
            "grader": "swebench $("$VENV/python" -c 'import importlib.metadata as m;print(m.version("swebench"))')"},
           open(sys.argv[1], "w"), indent=2)
 EOF
 
-echo "[$(date -u +%T)] agent: $MODEL on $(wc -l < "$OUT/instance_ids.txt") tasks with $WORKERS workers -> $OUT"
+echo "[$(date -u +%T)] agent: $MODEL ($MODE mode) on $(wc -l < "$OUT/instance_ids.txt") tasks with $WORKERS workers -> $OUT"
 start=$(date +%s)
 export MSWEA_COST_TRACKING=ignore_errors
 "$VENV/mini-extra" swebench --subset "$DATASET" --split test --filter "$FILTER" \
-  -w "$WORKERS" -o "$OUT/agent" -c swebench_backticks.yaml -c "$OUT/config.yaml" \
+  -w "$WORKERS" -o "$OUT/agent" -c "$BASE_CONFIG" -c "$OUT/config.yaml" \
   > "$OUT/agent.log" 2>&1
 sed -i "s#$HOME#~#g" "$OUT/agent.log"   # keep the local home path out of published logs
 echo $(( $(date +%s) - start )) > "$OUT/agent_seconds"

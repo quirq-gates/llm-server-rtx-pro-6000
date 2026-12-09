@@ -1,8 +1,8 @@
-# sphinx-doc__sphinx-10466: not graded
+# sphinx-doc__sphinx-10466: patch failed to apply
 
 sphinx-doc/sphinx · difficulty 15 min - 1 hour · 32 steps · 14825 output tokens · 241.7 s · exit `Submitted`
 
-Grader: no grader report
+Grader: git apply rejected the patch
 
 ## Task
 

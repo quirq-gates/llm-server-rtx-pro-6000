@@ -1,8 +1,8 @@
-# django__django-12406: not graded
+# django__django-12406: patch failed to apply
 
 django/django · difficulty 15 min - 1 hour · 34 steps · 31982 output tokens · 498.5 s · exit `Submitted`
 
-Grader: no grader report
+Grader: git apply rejected the patch
 
 ## Task
 
