@@ -1,0 +1,29 @@
+diff --git a/django/db/models/query.py b/django/db/models/query.py
+index 794e0faae7..528b66f0a7 100644
+--- a/django/db/models/query.py
++++ b/django/db/models/query.py
+@@ -1209,7 +1209,8 @@ class QuerySet:
+         if ignore_conflicts and not connections[self.db].features.supports_ignore_conflicts:
+             raise NotSupportedError('This database backend does not support ignoring conflicts.')
+         ops = connections[self.db].ops
+-        batch_size = (batch_size or max(ops.bulk_batch_size(fields, objs), 1))
++        max_batch_size = max(ops.bulk_batch_size(fields, objs), 1)
++        batch_size = min(batch_size or max_batch_size, max_batch_size)
+         inserted_rows = []
+         bulk_return = connections[self.db].features.can_return_rows_from_bulk_insert
+         for item in [objs[i:i + batch_size] for i in range(0, len(objs), batch_size)]:
+diff --git a/docs/ref/models/querysets.txt b/docs/ref/models/querysets.txt
+index ef489b8467..748f6d4d5d 100644
+--- a/docs/ref/models/querysets.txt
++++ b/docs/ref/models/querysets.txt
+@@ -2085,6 +2085,10 @@ The ``batch_size`` parameter controls how many objects are created in a single
+ query. The default is to create all objects in one batch, except for SQLite
+ where the default is such that at most 999 variables per query are used.
+ 
++A ``batch_size`` which is too large for the database backend is lowered to the
++maximum number of objects that can be inserted in a single query by the
++backend, in the same way as :meth:`.bulk_update` does.
++
+ On databases that support it (all but Oracle), setting the ``ignore_conflicts``
+ parameter to ``True`` tells the database to ignore failure to insert any rows
+ that fail constraints such as duplicate unique values. Enabling this parameter

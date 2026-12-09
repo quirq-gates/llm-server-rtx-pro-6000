@@ -1,0 +1,46 @@
+diff --git a/sphinx/ext/viewcode.py b/sphinx/ext/viewcode.py
+index a7d52a91c..eebe130a8 100755
+--- a/sphinx/ext/viewcode.py
++++ b/sphinx/ext/viewcode.py
+@@ -50,13 +50,27 @@ def _get_full_modname(app: Sphinx, modname: str, attribute: str) -> Optional[str
+         return None
+ 
+ 
++def is_viewcode_enabled(app: Sphinx) -> bool:
++    """Check if the viewcode extension should be enabled for the current builder.
++
++    The singlehtml builder does not support per module source pages.  The epub
++    builders are opt-in; they need the ``viewcode_enable_epub`` config value to
++    be enabled.
++    """
++    if app.builder.name == "singlehtml":
++        return False
++
++    if app.builder.name.startswith("epub") and not app.config.viewcode_enable_epub:
++        return False
++
++    return True
++
++
+ def doctree_read(app: Sphinx, doctree: Node) -> None:
+     env = app.builder.env
+     if not hasattr(env, '_viewcode_modules'):
+         env._viewcode_modules = {}  # type: ignore
+-    if app.builder.name == "singlehtml":
+-        return
+-    if app.builder.name.startswith("epub") and not env.config.viewcode_enable_epub:
++    if not is_viewcode_enabled(app):
+         return
+ 
+     def has_tag(modname: str, fullname: str, docname: str, refname: str) -> bool:
+@@ -182,6 +196,10 @@ def collect_pages(app: Sphinx) -> Generator[Tuple[str, Dict[str, Any], str], Non
+     env = app.builder.env
+     if not hasattr(env, '_viewcode_modules'):
+         return
++    if not is_viewcode_enabled(app):
++        # the collected modules may be leftovers of a previous build by another
++        # builder (e.g. html) which shares the doctrees directory with this one.
++        return
+     highlighter = app.builder.highlighter  # type: ignore
+     urito = app.builder.get_relative_uri
+ 

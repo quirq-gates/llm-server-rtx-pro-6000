@@ -1,0 +1,75 @@
+diff --git a/sphinx/util/docfields.py b/sphinx/util/docfields.py
+index 3a3367ebe..fcd414297 100644
+--- a/sphinx/util/docfields.py
++++ b/sphinx/util/docfields.py
+@@ -9,7 +9,8 @@
+     :license: BSD, see LICENSE for details.
+ """
+ 
+-from typing import TYPE_CHECKING, Any, Dict, List, Tuple, Type, Union, cast
++from typing import (TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Type,
++                    Union, cast)
+ 
+ from docutils import nodes
+ from docutils.nodes import Node
+@@ -35,6 +36,42 @@ def _is_single_paragraph(node: nodes.field_body) -> bool:
+     return False
+ 
+ 
++def _split_typed_argument(fieldarg: str) -> Optional[Tuple[str, str]]:
++    """Split a doc field argument of a typed field into type and name.
++
++    A typed field can contain the type of the argument, for example::
++
++        :param int index: the index of the item
++
++    The type may be a compound type which contains brackets and whitespace
++    inside them (for example ``dict(str, int)`` or ``list[int]``).  In this
++    case the name of the argument is the text which follows the bracket that
++    closes the type.  ``None`` is returned if the argument contains no type.
++    """
++    depth = 0
++    end = -1
++    for i, char in enumerate(fieldarg):
++        if char in '([{':
++            depth += 1
++        elif char in ')]}':
++            depth -= 1
++            if depth <= 0:
++                end = i
++                break
++
++    if end >= 0:
++        argname = fieldarg[end + 1:].strip()
++        if argname:
++            return fieldarg[:end + 1], argname
++
++    # no compound type found; simply split at the first whitespace
++    try:
++        argtype, argname = fieldarg.split(None, 1)
++    except ValueError:
++        return None
++    return argtype, argname
++
++
+ class Field:
+     """A doc field that is never grouped.  It can have an argument or not, the
+     argument can be linked using a specified *rolename*.  Field should be used
+@@ -297,13 +334,10 @@ class DocFieldTransformer:
+ 
+             # also support syntax like ``:param type name:``
+             if typedesc.is_typed:
+-                try:
+-                    argtype, argname = fieldarg.split(None, 1)
+-                except ValueError:
+-                    pass
+-                else:
+-                    types.setdefault(typename, {})[argname] = \
+-                        [nodes.Text(argtype)]
++                split = _split_typed_argument(fieldarg)
++                if split is not None:
++                    argtype, argname = split
++                    types.setdefault(typename, {})[argname] = [nodes.Text(argtype)]
+                     fieldarg = argname
+ 
+             translatable_content = nodes.inline(field_body.rawsource,

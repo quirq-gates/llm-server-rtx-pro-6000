@@ -1,0 +1,152 @@
+2026-12-09 01:16:17,410 - INFO - Creating container for sphinx-doc__sphinx-9229...
+2026-12-09 01:16:17,445 - INFO - Container for sphinx-doc__sphinx-9229 created: 327b397f6ef9967bdfd44ea5976c448b679d8448c3e0aec3ca243a4468e5b0fa
+2026-12-09 01:16:17,689 - INFO - Container for sphinx-doc__sphinx-9229 started: 327b397f6ef9967bdfd44ea5976c448b679d8448c3e0aec3ca243a4468e5b0fa
+2026-12-09 01:16:17,689 - INFO - Intermediate patch for sphinx-doc__sphinx-9229 written to logs/run_evaluation/20261209-003133/hosted_vllm__qwen4-35b-a3b/sphinx-doc__sphinx-9229/patch.diff, now applying to container...
+2026-12-09 01:16:17,781 - INFO - >>>>> Applied Patch:
+Checking patch CHANGES...
+Checking patch sphinx/ext/autodoc/__init__.py...
+Applied patch CHANGES cleanly.
+Applied patch sphinx/ext/autodoc/__init__.py cleanly.
+
+2026-12-09 01:16:17,925 - INFO - Git diff before:
+diff --git a/CHANGES b/CHANGES
+index da8580fe6..3f9e8d485 100644
+--- a/CHANGES
++++ b/CHANGES
+@@ -44,6 +44,9 @@ Features added
+ Bugs fixed
+ ----------
+ 
++* #8241: autodoc: The default ``alias of ...`` message for type aliases is
++  suppressed if the alias has its own docstring (or a docstring-comment);
++  previously both of them were rendered
+ * #8872: autodoc: stacked singledispatches are wrongly rendered
+ * #8597: autodoc: a docsting having metadata only should be treated as
+   undocumented
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index 1f4c98284..504a0ab54 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -1781,6 +1781,19 @@ class DataDocumenterMixinBase:
+         """Check :value: header should be suppressed."""
+         return False
+ 
++    def has_own_docstring(self) -> bool:
++        """Check the object has a docstring or not.
++
++        A docstring means a documentation which is written by users; it is
++        obtained from the docstring of the object, or a docstring-comment
++        for the object.
++        """
++        docstrings = self.get_doc()  # type: ignore
++        if not docstrings:
++            return False
++
++        return any(line.strip() for docstring in docstrings for line in docstring)
++
+     def update_content(self, more_content: StringList) -> None:
+         """Update docstring for the NewType object."""
+         pass
+@@ -1797,7 +1810,7 @@ class GenericAliasMixin(DataDocumenterMixinBase):
+                 super().should_suppress_directive_header())
+ 
+     def update_content(self, more_content: StringList) -> None:
+-        if inspect.isgenericalias(self.object):
++        if inspect.isgenericalias(self.object) and not self.has_own_docstring():
+             more_content.append(_('alias of %s') % restify(self.object), '')
+             more_content.append('', '')
+ 
+@@ -1815,7 +1828,7 @@ class NewTypeMixin(DataDocumenterMixinBase):
+                 super().should_suppress_directive_header())
+ 
+     def update_content(self, more_content: StringList) -> None:
+-        if inspect.isNewType(self.object):
++        if inspect.isNewType(self.object) and not self.has_own_docstring():
+             supertype = restify(self.object.__supertype__)
+             more_content.append(_('alias of %s') % supertype, '')
+             more_content.append('', '')
+@@ -1848,7 +1861,7 @@ class TypeVarMixin(DataDocumenterMixinBase):
+             return super().get_doc()  # type: ignore
+ 
+     def update_content(self, more_content: StringList) -> None:
+-        if isinstance(self.object, TypeVar):
++        if isinstance(self.object, TypeVar) and not self.has_own_docstring():
+             attrs = [repr(self.object.__name__)]
+             for constraint in self.object.__constraints__:
+                 attrs.append(stringify_typehint(constraint))
+2026-12-09 01:16:17,925 - INFO - Eval script for sphinx-doc__sphinx-9229 written to logs/run_evaluation/20261209-003133/hosted_vllm__qwen4-35b-a3b/sphinx-doc__sphinx-9229/eval.sh; copying to container...
+2026-12-09 01:16:20,083 - INFO - Test runtime: 2.12 seconds
+2026-12-09 01:16:20,083 - INFO - Test output for sphinx-doc__sphinx-9229 written to logs/run_evaluation/20261209-003133/hosted_vllm__qwen4-35b-a3b/sphinx-doc__sphinx-9229/test_output.txt
+2026-12-09 01:16:20,121 - INFO - Git diff after:
+diff --git a/CHANGES b/CHANGES
+index da8580fe6..3f9e8d485 100644
+--- a/CHANGES
++++ b/CHANGES
+@@ -44,6 +44,9 @@ Features added
+ Bugs fixed
+ ----------
+ 
++* #8241: autodoc: The default ``alias of ...`` message for type aliases is
++  suppressed if the alias has its own docstring (or a docstring-comment);
++  previously both of them were rendered
+ * #8872: autodoc: stacked singledispatches are wrongly rendered
+ * #8597: autodoc: a docsting having metadata only should be treated as
+   undocumented
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index 1f4c98284..504a0ab54 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -1781,6 +1781,19 @@ class DataDocumenterMixinBase:
+         """Check :value: header should be suppressed."""
+         return False
+ 
++    def has_own_docstring(self) -> bool:
++        """Check the object has a docstring or not.
++
++        A docstring means a documentation which is written by users; it is
++        obtained from the docstring of the object, or a docstring-comment
++        for the object.
++        """
++        docstrings = self.get_doc()  # type: ignore
++        if not docstrings:
++            return False
++
++        return any(line.strip() for docstring in docstrings for line in docstring)
++
+     def update_content(self, more_content: StringList) -> None:
+         """Update docstring for the NewType object."""
+         pass
+@@ -1797,7 +1810,7 @@ class GenericAliasMixin(DataDocumenterMixinBase):
+                 super().should_suppress_directive_header())
+ 
+     def update_content(self, more_content: StringList) -> None:
+-        if inspect.isgenericalias(self.object):
++        if inspect.isgenericalias(self.object) and not self.has_own_docstring():
+             more_content.append(_('alias of %s') % restify(self.object), '')
+             more_content.append('', '')
+ 
+@@ -1815,7 +1828,7 @@ class NewTypeMixin(DataDocumenterMixinBase):
+                 super().should_suppress_directive_header())
+ 
+     def update_content(self, more_content: StringList) -> None:
+-        if inspect.isNewType(self.object):
++        if inspect.isNewType(self.object) and not self.has_own_docstring():
+             supertype = restify(self.object.__supertype__)
+             more_content.append(_('alias of %s') % supertype, '')
+             more_content.append('', '')
+@@ -1848,7 +1861,7 @@ class TypeVarMixin(DataDocumenterMixinBase):
+             return super().get_doc()  # type: ignore
+ 
+     def update_content(self, more_content: StringList) -> None:
+-        if isinstance(self.object, TypeVar):
++        if isinstance(self.object, TypeVar) and not self.has_own_docstring():
+             attrs = [repr(self.object.__name__)]
+             for constraint in self.object.__constraints__:
+                 attrs.append(stringify_typehint(constraint))
+2026-12-09 01:16:20,121 - INFO - Grading answer for sphinx-doc__sphinx-9229...
+2026-12-09 01:16:20,122 - INFO - report: {'sphinx-doc__sphinx-9229': {'patch_is_None': False, 'patch_exists': True, 'patch_successfully_applied': True, 'resolved': False, 'infra_failure': False, 'tests_status': {'FAIL_TO_PASS': {'success': [], 'failure': ['tests/test_ext_autodoc_autoclass.py::test_class_alias_having_doccomment']}, 'PASS_TO_PASS': {'success': ['tests/test_ext_autodoc_autoclass.py::test_classes', 'tests/test_ext_autodoc_autoclass.py::test_instance_variable', 'tests/test_ext_autodoc_autoclass.py::test_inherited_instance_variable', 'tests/test_ext_autodoc_autoclass.py::test_uninitialized_attributes', 'tests/test_ext_autodoc_autoclass.py::test_undocumented_uninitialized_attributes', 'tests/test_ext_autodoc_autoclass.py::test_decorators', 'tests/test_ext_autodoc_autoclass.py::test_properties', 'tests/test_ext_autodoc_autoclass.py::test_slots_attribute', 'tests/test_ext_autodoc_autoclass.py::test_show_inheritance_for_subclass_of_generic_type', 'tests/test_ext_autodoc_autoclass.py::test_class_doc_from_class', 'tests/test_ext_autodoc_autoclass.py::test_class_doc_from_init', 'tests/test_ext_autodoc_autoclass.py::test_class_doc_from_both', 'tests/test_ext_autodoc_autoclass.py::test_class_alias'], 'failure': []}, 'FAIL_TO_FAIL': {'success': [], 'failure': []}, 'PASS_TO_FAIL': {'success': [], 'failure': []}}}}
+Result for sphinx-doc__sphinx-9229: resolved: False
+2026-12-09 01:16:20,122 - INFO - Attempting to stop container sweb.eval.sphinx-doc__sphinx-9229.20261209-003133...
+2026-12-09 01:16:35,461 - INFO - Container sweb.eval.sphinx-doc__sphinx-9229.20261209-003133 stopped successfully.
+2026-12-09 01:16:35,461 - INFO - Attempting to remove container sweb.eval.sphinx-doc__sphinx-9229.20261209-003133...
+2026-12-09 01:16:35,487 - INFO - Container sweb.eval.sphinx-doc__sphinx-9229.20261209-003133 removed successfully.

@@ -1,0 +1,57 @@
+diff --git a/django/db/models/base.py b/django/db/models/base.py
+index e3b14a41a0..79290c7935 100644
+--- a/django/db/models/base.py
++++ b/django/db/models/base.py
+@@ -398,6 +398,11 @@ class ModelState:
+     # explicit (non-auto) PKs. This impacts validation only; it has no effect
+     # on the actual save.
+     adding = True
++    # If true, the primary key value of the instance was explicitly provided
++    # (e.g. passed to the constructor or assigned) rather than being generated
++    # from the primary key field's default. Such an instance may refer to a row
++    # that already exists in the database.
++    pk_explicit = False
+     fields_cache = ModelStateFieldsCacheDescriptor()
+ 
+ 
+@@ -414,6 +419,18 @@ class Model(metaclass=ModelBase):
+ 
+         # Set up the storage for instance state
+         self._state = ModelState()
++        # A primary key value that is passed to the constructor refers to a
++        # specific row, in contrast to one that's going to be generated from
++        # the primary key field's default.
++        if args:
++            self._state.pk_explicit = True
++        elif kwargs:
++            pk_field = opts.pk
++            self._state.pk_explicit = pk_field is not None and (
++                'pk' in kwargs or
++                pk_field.attname in kwargs or
++                pk_field.name in kwargs
++            )
+ 
+         # There is a rather weird disparity here; if kwargs, it's set, then args
+         # overrides it. It should be one or the other; don't duplicate the work
+@@ -569,6 +586,7 @@ class Model(metaclass=ModelBase):
+         return getattr(self, meta.pk.attname)
+ 
+     def _set_pk_val(self, value):
++        self._state.pk_explicit = value is not None
+         return setattr(self, self._meta.pk.attname, value)
+ 
+     pk = property(_get_pk_val, _set_pk_val)
+@@ -847,10 +865,12 @@ class Model(metaclass=ModelBase):
+         if not pk_set and (force_update or update_fields):
+             raise ValueError("Cannot force an update in save() with no primary key.")
+         updated = False
+-        # Skip an UPDATE when adding an instance and primary key has a default.
++        # Skip an UPDATE when adding an instance and primary key has a default
++        # and no explicit value.
+         if (
+             not force_insert and
+             self._state.adding and
++            not self._state.pk_explicit and
+             self._meta.pk.default and
+             self._meta.pk.default is not NOT_PROVIDED
+         ):

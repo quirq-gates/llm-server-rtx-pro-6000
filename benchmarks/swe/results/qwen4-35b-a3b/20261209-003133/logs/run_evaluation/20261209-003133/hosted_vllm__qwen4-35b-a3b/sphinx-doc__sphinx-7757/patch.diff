@@ -1,0 +1,29 @@
+diff --git a/sphinx/util/inspect.py b/sphinx/util/inspect.py
+index 15f0d66e2..eac9ee963 100644
+--- a/sphinx/util/inspect.py
++++ b/sphinx/util/inspect.py
+@@ -521,10 +521,22 @@ def signature_from_str(signature: str) -> inspect.Signature:
+     params = []
+ 
+     if hasattr(args, "posonlyargs"):
+-        for arg in args.posonlyargs:  # type: ignore
++        posonlyargs = args.posonlyargs  # type: ignore
++        # PEP 570: the default values of the positional arguments are stored
++        # in a single list, which is shared by the positional only arguments
++        # and the positional or keyword arguments.  Therefore the defaults of
++        # the positional only arguments are found at the head of the list.
++        defaults = list(args.defaults)
++        no_default = len(posonlyargs) + len(args.args) - len(defaults)
++        for i, arg in enumerate(posonlyargs):
++            if i < no_default:
++                default = Parameter.empty
++            else:
++                default = ast_unparse(defaults[i - no_default])
++
+             annotation = ast_unparse(arg.annotation) or Parameter.empty
+             params.append(Parameter(arg.arg, Parameter.POSITIONAL_ONLY,
+-                                    annotation=annotation))
++                                    default=default, annotation=annotation))
+ 
+     for i, arg in enumerate(args.args):
+         if len(args.args) - i <= len(args.defaults):

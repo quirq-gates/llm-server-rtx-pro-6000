@@ -1,0 +1,116 @@
+2026-12-09 01:16:15,895 - INFO - Creating container for sphinx-doc__sphinx-8721...
+2026-12-09 01:16:15,952 - INFO - Container for sphinx-doc__sphinx-8721 created: cc9336c32cc9b85a5e4eece5245906a394ed44b36c137bfa391fa8e2297eba77
+2026-12-09 01:16:16,453 - INFO - Container for sphinx-doc__sphinx-8721 started: cc9336c32cc9b85a5e4eece5245906a394ed44b36c137bfa391fa8e2297eba77
+2026-12-09 01:16:16,453 - INFO - Intermediate patch for sphinx-doc__sphinx-8721 written to logs/run_evaluation/20261209-003133/hosted_vllm__qwen4-35b-a3b/sphinx-doc__sphinx-8721/patch.diff, now applying to container...
+2026-12-09 01:16:16,519 - INFO - >>>>> Applied Patch:
+Checking patch sphinx/ext/viewcode.py...
+Applied patch sphinx/ext/viewcode.py cleanly.
+
+2026-12-09 01:16:16,663 - INFO - Git diff before:
+diff --git a/sphinx/ext/viewcode.py b/sphinx/ext/viewcode.py
+index a7d52a91c..25ece23e8 100755
+--- a/sphinx/ext/viewcode.py
++++ b/sphinx/ext/viewcode.py
+@@ -50,13 +50,27 @@ def _get_full_modname(app: Sphinx, modname: str, attribute: str) -> Optional[str
+         return None
+ 
+ 
++def _is_viewcode_supported(app: Sphinx) -> bool:
++    """Check if the current builder supports module source code pages.
++
++    ``singlehtml`` builder does not need them because it embeds all documents
++    in a single page.  And epub builders don't support this extension by
++    default; see :confval:`viewcode_enable_epub`.
++    """
++    if app.builder.name == "singlehtml":
++        return False
++
++    if app.builder.name.startswith("epub") and not app.config.viewcode_enable_epub:
++        return False
++
++    return True
++
++
+ def doctree_read(app: Sphinx, doctree: Node) -> None:
+     env = app.builder.env
+     if not hasattr(env, '_viewcode_modules'):
+         env._viewcode_modules = {}  # type: ignore
+-    if app.builder.name == "singlehtml":
+-        return
+-    if app.builder.name.startswith("epub") and not env.config.viewcode_enable_epub:
++    if not _is_viewcode_supported(app):
+         return
+ 
+     def has_tag(modname: str, fullname: str, docname: str, refname: str) -> bool:
+@@ -182,6 +196,13 @@ def collect_pages(app: Sphinx) -> Generator[Tuple[str, Dict[str, Any], str], Non
+     env = app.builder.env
+     if not hasattr(env, '_viewcode_modules'):
+         return
++    if not _is_viewcode_supported(app):
++        # The build environment might be shared with another builder (for example
++        # ``make html epub`` shares doctrees and the environment with the html
++        # builder).  In that case env._viewcode_modules is left over from the
++        # previous build; module source pages must not be generated for a builder
++        # which doesn't support them.
++        return
+     highlighter = app.builder.highlighter  # type: ignore
+     urito = app.builder.get_relative_uri
+2026-12-09 01:16:16,663 - INFO - Eval script for sphinx-doc__sphinx-8721 written to logs/run_evaluation/20261209-003133/hosted_vllm__qwen4-35b-a3b/sphinx-doc__sphinx-8721/eval.sh; copying to container...
+2026-12-09 01:16:19,450 - INFO - Test runtime: 2.75 seconds
+2026-12-09 01:16:19,450 - INFO - Test output for sphinx-doc__sphinx-8721 written to logs/run_evaluation/20261209-003133/hosted_vllm__qwen4-35b-a3b/sphinx-doc__sphinx-8721/test_output.txt
+2026-12-09 01:16:19,486 - INFO - Git diff after:
+diff --git a/sphinx/ext/viewcode.py b/sphinx/ext/viewcode.py
+index a7d52a91c..25ece23e8 100755
+--- a/sphinx/ext/viewcode.py
++++ b/sphinx/ext/viewcode.py
+@@ -50,13 +50,27 @@ def _get_full_modname(app: Sphinx, modname: str, attribute: str) -> Optional[str
+         return None
+ 
+ 
++def _is_viewcode_supported(app: Sphinx) -> bool:
++    """Check if the current builder supports module source code pages.
++
++    ``singlehtml`` builder does not need them because it embeds all documents
++    in a single page.  And epub builders don't support this extension by
++    default; see :confval:`viewcode_enable_epub`.
++    """
++    if app.builder.name == "singlehtml":
++        return False
++
++    if app.builder.name.startswith("epub") and not app.config.viewcode_enable_epub:
++        return False
++
++    return True
++
++
+ def doctree_read(app: Sphinx, doctree: Node) -> None:
+     env = app.builder.env
+     if not hasattr(env, '_viewcode_modules'):
+         env._viewcode_modules = {}  # type: ignore
+-    if app.builder.name == "singlehtml":
+-        return
+-    if app.builder.name.startswith("epub") and not env.config.viewcode_enable_epub:
++    if not _is_viewcode_supported(app):
+         return
+ 
+     def has_tag(modname: str, fullname: str, docname: str, refname: str) -> bool:
+@@ -182,6 +196,13 @@ def collect_pages(app: Sphinx) -> Generator[Tuple[str, Dict[str, Any], str], Non
+     env = app.builder.env
+     if not hasattr(env, '_viewcode_modules'):
+         return
++    if not _is_viewcode_supported(app):
++        # The build environment might be shared with another builder (for example
++        # ``make html epub`` shares doctrees and the environment with the html
++        # builder).  In that case env._viewcode_modules is left over from the
++        # previous build; module source pages must not be generated for a builder
++        # which doesn't support them.
++        return
+     highlighter = app.builder.highlighter  # type: ignore
+     urito = app.builder.get_relative_uri
+2026-12-09 01:16:19,486 - INFO - Grading answer for sphinx-doc__sphinx-8721...
+2026-12-09 01:16:19,490 - INFO - report: {'sphinx-doc__sphinx-8721': {'patch_is_None': False, 'patch_exists': True, 'patch_successfully_applied': True, 'resolved': True, 'infra_failure': False, 'tests_status': {'FAIL_TO_PASS': {'success': ['tests/test_ext_viewcode.py::test_viewcode_epub_default'], 'failure': []}, 'PASS_TO_PASS': {'success': ['tests/test_ext_viewcode.py::test_viewcode_epub_enabled', 'tests/test_ext_viewcode.py::test_linkcode', 'tests/test_ext_viewcode.py::test_local_source_files'], 'failure': []}, 'FAIL_TO_FAIL': {'success': [], 'failure': []}, 'PASS_TO_FAIL': {'success': [], 'failure': []}}}}
+Result for sphinx-doc__sphinx-8721: resolved: True
+2026-12-09 01:16:19,490 - INFO - Attempting to stop container sweb.eval.sphinx-doc__sphinx-8721.20261209-003133...
+2026-12-09 01:16:34,922 - INFO - Container sweb.eval.sphinx-doc__sphinx-8721.20261209-003133 stopped successfully.
+2026-12-09 01:16:34,922 - INFO - Attempting to remove container sweb.eval.sphinx-doc__sphinx-8721.20261209-003133...
+2026-12-09 01:16:34,948 - INFO - Container sweb.eval.sphinx-doc__sphinx-8721.20261209-003133 removed successfully.

@@ -1,0 +1,41 @@
+diff --git a/sphinx/builders/gettext.py b/sphinx/builders/gettext.py
+index e8bc547b7..0448cd662 100644
+--- a/sphinx/builders/gettext.py
++++ b/sphinx/builders/gettext.py
+@@ -32,7 +32,10 @@ class Message:
+     """An entry of translatable message."""
+     def __init__(self, text: str, locations: List[Tuple[str, int]], uuids: List[str]):
+         self.text = text
+-        self.locations = locations
++        # A single source location can be reported more than once (for example,
++        # all the cells of a table row are given the same line number).  Keep
++        # the first occurrence of each location, and the order of them.
++        self.locations: List[Tuple[str, int]] = list(dict.fromkeys(locations))
+         self.uuids = uuids
+ 
+ 
+@@ -44,6 +47,12 @@ class Catalog:
+ 
+         # msgid -> file, line, uid
+         self.metadata: Dict[str, List[Tuple[str, int, str]]] = OrderedDict()
++        # msgid -> the source locations which are already recorded.  A single
++        # location can be reported by multiple nodes (for example, all the
++        # cells of a table row are given the same line number, and the same
++        # node can be passed to :meth:`add` more than once).  Such duplicated
++        # locations are recorded only once to avoid noise in the catalogs.
++        self.recorded_locations: DefaultDict[str, Set[Tuple[str, int]]] = defaultdict(set)
+ 
+     def add(self, msg: str, origin: Union[Element, "MsgOrigin"]) -> None:
+         if not hasattr(origin, 'uid'):
+@@ -53,6 +62,11 @@ class Catalog:
+         if msg not in self.metadata:  # faster lookup in hash
+             self.messages.append(msg)
+             self.metadata[msg] = []
++        location = (origin.source, origin.line)
++        if location in self.recorded_locations[msg]:
++            # the location is already extracted; ignore the duplication
++            return
++        self.recorded_locations[msg].add(location)
+         self.metadata[msg].append((origin.source, origin.line, origin.uid))  # type: ignore
+ 
+     def __iter__(self) -> Generator[Message, None, None]:

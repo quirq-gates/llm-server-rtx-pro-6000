@@ -1,0 +1,65 @@
+diff --git a/sphinx/util/docfields.py b/sphinx/util/docfields.py
+index c07bc7f66..a07e49369 100644
+--- a/sphinx/util/docfields.py
++++ b/sphinx/util/docfields.py
+@@ -9,8 +9,9 @@
+     :license: BSD, see LICENSE for details.
+ """
+ 
++import re
+ import warnings
+-from typing import Any, Dict, List, Tuple, Union
++from typing import Any, Dict, List, Optional, Tuple, Union
+ from typing import cast
+ 
+ from docutils import nodes
+@@ -40,6 +41,35 @@ def _is_single_paragraph(node: nodes.field_body) -> bool:
+     return False
+ 
+ 
++# a comma separated list of names, e.g. "x1, x2" or "*args, **kwargs"
++_name_list_re = re.compile(r'^[^,\s]+(?:\s*,\s*[^,\s]+)+\s*$')
++
++
++def _split_argtype_and_name(fieldarg: str) -> Tuple[Optional[str], str]:
++    """Split a doc field argument into a type and a name.
++
++    Typed doc fields support two syntaxes::
++
++       :param name: description of *name*
++       :param type name: description of *name*
++
++    The second one is not applied if the argument is a comma separated list of
++    names (e.g. ``x1, x2``) which are described by a single field.
++
++    Returns a ``(argtype, argname)`` tuple; *argtype* is ``None`` if the
++    argument holds a name (or a list of names) only.
++    """
++    if not fieldarg or _name_list_re.match(fieldarg):
++        return None, fieldarg
++
++    try:
++        argtype, argname = fieldarg.split(None, 1)
++    except ValueError:
++        return None, fieldarg
++
++    return argtype, argname
++
++
+ class Field:
+     """A doc field that is never grouped.  It can have an argument or not, the
+     argument can be linked using a specified *rolename*.  Field should be used
+@@ -320,11 +350,8 @@ class DocFieldTransformer:
+ 
+             # also support syntax like ``:param type name:``
+             if typedesc.is_typed:
+-                try:
+-                    argtype, argname = fieldarg.split(None, 1)
+-                except ValueError:
+-                    pass
+-                else:
++                argtype, argname = _split_argtype_and_name(fieldarg)
++                if argtype is not None:
+                     types.setdefault(typename, {})[argname] = \
+                         [nodes.Text(argtype)]
+                     fieldarg = argname

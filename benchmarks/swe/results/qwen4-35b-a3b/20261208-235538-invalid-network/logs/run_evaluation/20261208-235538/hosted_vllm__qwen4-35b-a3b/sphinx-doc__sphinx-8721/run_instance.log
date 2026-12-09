@@ -1,0 +1,110 @@
+2026-12-09 00:26:05,309 - INFO - Creating container for sphinx-doc__sphinx-8721...
+2026-12-09 00:26:05,359 - INFO - Container for sphinx-doc__sphinx-8721 created: da29fc817e7bff19feae5892120c6a038ebd2152b4b0d4972f7a22d1c7831dc0
+2026-12-09 00:26:05,585 - INFO - Container for sphinx-doc__sphinx-8721 started: da29fc817e7bff19feae5892120c6a038ebd2152b4b0d4972f7a22d1c7831dc0
+2026-12-09 00:26:05,585 - INFO - Intermediate patch for sphinx-doc__sphinx-8721 written to logs/run_evaluation/20261208-235538/hosted_vllm__qwen4-35b-a3b/sphinx-doc__sphinx-8721/patch.diff, now applying to container...
+2026-12-09 00:26:05,650 - INFO - >>>>> Applied Patch:
+Checking patch sphinx/ext/viewcode.py...
+Applied patch sphinx/ext/viewcode.py cleanly.
+
+2026-12-09 00:26:05,789 - INFO - Git diff before:
+diff --git a/sphinx/ext/viewcode.py b/sphinx/ext/viewcode.py
+index a7d52a91c..eebe130a8 100755
+--- a/sphinx/ext/viewcode.py
++++ b/sphinx/ext/viewcode.py
+@@ -50,13 +50,27 @@ def _get_full_modname(app: Sphinx, modname: str, attribute: str) -> Optional[str
+         return None
+ 
+ 
++def is_viewcode_enabled(app: Sphinx) -> bool:
++    """Check if the viewcode extension should be enabled for the current builder.
++
++    The singlehtml builder does not support per module source pages.  The epub
++    builders are opt-in; they need the ``viewcode_enable_epub`` config value to
++    be enabled.
++    """
++    if app.builder.name == "singlehtml":
++        return False
++
++    if app.builder.name.startswith("epub") and not app.config.viewcode_enable_epub:
++        return False
++
++    return True
++
++
+ def doctree_read(app: Sphinx, doctree: Node) -> None:
+     env = app.builder.env
+     if not hasattr(env, '_viewcode_modules'):
+         env._viewcode_modules = {}  # type: ignore
+-    if app.builder.name == "singlehtml":
+-        return
+-    if app.builder.name.startswith("epub") and not env.config.viewcode_enable_epub:
++    if not is_viewcode_enabled(app):
+         return
+ 
+     def has_tag(modname: str, fullname: str, docname: str, refname: str) -> bool:
+@@ -182,6 +196,10 @@ def collect_pages(app: Sphinx) -> Generator[Tuple[str, Dict[str, Any], str], Non
+     env = app.builder.env
+     if not hasattr(env, '_viewcode_modules'):
+         return
++    if not is_viewcode_enabled(app):
++        # the collected modules may be leftovers of a previous build by another
++        # builder (e.g. html) which shares the doctrees directory with this one.
++        return
+     highlighter = app.builder.highlighter  # type: ignore
+     urito = app.builder.get_relative_uri
+2026-12-09 00:26:05,789 - INFO - Eval script for sphinx-doc__sphinx-8721 written to logs/run_evaluation/20261208-235538/hosted_vllm__qwen4-35b-a3b/sphinx-doc__sphinx-8721/eval.sh; copying to container...
+2026-12-09 00:26:08,560 - INFO - Test runtime: 2.74 seconds
+2026-12-09 00:26:08,561 - INFO - Test output for sphinx-doc__sphinx-8721 written to logs/run_evaluation/20261208-235538/hosted_vllm__qwen4-35b-a3b/sphinx-doc__sphinx-8721/test_output.txt
+2026-12-09 00:26:08,596 - INFO - Git diff after:
+diff --git a/sphinx/ext/viewcode.py b/sphinx/ext/viewcode.py
+index a7d52a91c..eebe130a8 100755
+--- a/sphinx/ext/viewcode.py
++++ b/sphinx/ext/viewcode.py
+@@ -50,13 +50,27 @@ def _get_full_modname(app: Sphinx, modname: str, attribute: str) -> Optional[str
+         return None
+ 
+ 
++def is_viewcode_enabled(app: Sphinx) -> bool:
++    """Check if the viewcode extension should be enabled for the current builder.
++
++    The singlehtml builder does not support per module source pages.  The epub
++    builders are opt-in; they need the ``viewcode_enable_epub`` config value to
++    be enabled.
++    """
++    if app.builder.name == "singlehtml":
++        return False
++
++    if app.builder.name.startswith("epub") and not app.config.viewcode_enable_epub:
++        return False
++
++    return True
++
++
+ def doctree_read(app: Sphinx, doctree: Node) -> None:
+     env = app.builder.env
+     if not hasattr(env, '_viewcode_modules'):
+         env._viewcode_modules = {}  # type: ignore
+-    if app.builder.name == "singlehtml":
+-        return
+-    if app.builder.name.startswith("epub") and not env.config.viewcode_enable_epub:
++    if not is_viewcode_enabled(app):
+         return
+ 
+     def has_tag(modname: str, fullname: str, docname: str, refname: str) -> bool:
+@@ -182,6 +196,10 @@ def collect_pages(app: Sphinx) -> Generator[Tuple[str, Dict[str, Any], str], Non
+     env = app.builder.env
+     if not hasattr(env, '_viewcode_modules'):
+         return
++    if not is_viewcode_enabled(app):
++        # the collected modules may be leftovers of a previous build by another
++        # builder (e.g. html) which shares the doctrees directory with this one.
++        return
+     highlighter = app.builder.highlighter  # type: ignore
+     urito = app.builder.get_relative_uri
+2026-12-09 00:26:08,596 - INFO - Grading answer for sphinx-doc__sphinx-8721...
+2026-12-09 00:26:08,600 - INFO - report: {'sphinx-doc__sphinx-8721': {'patch_is_None': False, 'patch_exists': True, 'patch_successfully_applied': True, 'resolved': True, 'infra_failure': False, 'tests_status': {'FAIL_TO_PASS': {'success': ['tests/test_ext_viewcode.py::test_viewcode_epub_default'], 'failure': []}, 'PASS_TO_PASS': {'success': ['tests/test_ext_viewcode.py::test_viewcode_epub_enabled', 'tests/test_ext_viewcode.py::test_linkcode', 'tests/test_ext_viewcode.py::test_local_source_files'], 'failure': []}, 'FAIL_TO_FAIL': {'success': [], 'failure': []}, 'PASS_TO_FAIL': {'success': [], 'failure': []}}}}
+Result for sphinx-doc__sphinx-8721: resolved: True
+2026-12-09 00:26:08,600 - INFO - Attempting to stop container sweb.eval.sphinx-doc__sphinx-8721.20261208-235538...
+2026-12-09 00:26:23,967 - INFO - Container sweb.eval.sphinx-doc__sphinx-8721.20261208-235538 stopped successfully.
+2026-12-09 00:26:23,967 - INFO - Attempting to remove container sweb.eval.sphinx-doc__sphinx-8721.20261208-235538...
+2026-12-09 00:26:23,993 - INFO - Container sweb.eval.sphinx-doc__sphinx-8721.20261208-235538 removed successfully.

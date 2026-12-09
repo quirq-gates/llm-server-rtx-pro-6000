@@ -1,0 +1,98 @@
+diff --git a/django/forms/widgets.py b/django/forms/widgets.py
+index 40ac1d3162..dbf537c4ea 100644
+--- a/django/forms/widgets.py
++++ b/django/forms/widgets.py
+@@ -657,6 +657,12 @@ class ChoiceWidget(Widget):
+                 pass
+         return getter(name)
+ 
++    @staticmethod
++    def _choice_has_empty_value(choice):
++        """Return True if the choice's value is empty string or None."""
++        value, _ = choice
++        return value is None or value == ''
++
+     def format_value(self, value):
+         """Return selected values as a list."""
+         if value is None and self.allow_multiple_selected:
+@@ -680,12 +686,6 @@ class Select(ChoiceWidget):
+             context['widget']['attrs']['multiple'] = True
+         return context
+ 
+-    @staticmethod
+-    def _choice_has_empty_value(choice):
+-        """Return True if the choice's value is empty string or None."""
+-        value, _ = choice
+-        return value is None or value == ''
+-
+     def use_required_attribute(self, initial):
+         """
+         Don't render 'required' if the first <option> has a value, as that's
+@@ -759,6 +759,33 @@ class RadioSelect(ChoiceWidget):
+     template_name = 'django/forms/widgets/radio.html'
+     option_template_name = 'django/forms/widgets/radio_option.html'
+ 
++    def optgroups(self, name, value, attrs=None):
++        # Unlike a <select>, a group of radio buttons has an inherent unfilled
++        # state, so an empty choice (e.g. the blank option of a
++        # ModelChoiceField) is only useful to allow clearing a selection. It
++        # looks like a valid choice otherwise, hence it's only offered when a
++        # blank value is a valid selection, i.e. when the field isn't required.
++        if self.is_required:
++            choices, self.choices = self.choices, self._choices_without_empty_value()
++            try:
++                return super().optgroups(name, value, attrs)
++            finally:
++                self.choices = choices
++        return super().optgroups(name, value, attrs)
++
++    def _choices_without_empty_value(self):
++        """Return self.choices without the choices that have an empty value."""
++        choices = []
++        for value, label in self.choices:
++            if isinstance(label, (list, tuple)):
++                choices.append((value, [
++                    choice for choice in label
++                    if not self._choice_has_empty_value(choice)
++                ]))
++            elif not self._choice_has_empty_value((value, label)):
++                choices.append((value, label))
++        return choices
++
+ 
+ class CheckboxSelectMultiple(ChoiceWidget):
+     allow_multiple_selected = True
+diff --git a/docs/ref/forms/widgets.txt b/docs/ref/forms/widgets.txt
+index e986154753..6822dbfdd8 100644
+--- a/docs/ref/forms/widgets.txt
++++ b/docs/ref/forms/widgets.txt
+@@ -701,6 +701,12 @@ that specifies the template used to render each choice. For example, for the
+           ...
+         </ul>
+ 
++    Unlike a ``<select>``, a group of radio buttons has an inherent unfilled
++    state. Consequently, a choice with an empty value, such as the blank
++    ``---------`` option that :class:`~django.forms.ModelChoiceField` provides,
++    looks like a valid choice. It's only rendered when the field isn't required
++    (i.e. when a blank value is a valid selection).
++
+     For more granular control over the generated markup, you can loop over the
+     radio buttons in the template. Assuming a form ``myform`` with a field
+     ``beatles`` that uses a ``RadioSelect`` as its widget:
+diff --git a/docs/releases/3.1.txt b/docs/releases/3.1.txt
+index 4a165156e1..8a28f6b82c 100644
+--- a/docs/releases/3.1.txt
++++ b/docs/releases/3.1.txt
+@@ -194,6 +194,12 @@ File Uploads
+ Forms
+ ~~~~~
+ 
++* The :class:`~django.forms.RadioSelect` widget no longer renders choices with
++  an empty value when the field is required. A group of radio buttons has an
++  inherent unfilled state, so such a choice (e.g. the blank ``---------``
++  option of :class:`~django.forms.ModelChoiceField`) was rendered as checked,
++  making it look like a valid selection.
++
+ * :class:`~django.forms.ModelChoiceIterator`, used by
+   :class:`~django.forms.ModelChoiceField` and
+   :class:`~django.forms.ModelMultipleChoiceField`, now uses

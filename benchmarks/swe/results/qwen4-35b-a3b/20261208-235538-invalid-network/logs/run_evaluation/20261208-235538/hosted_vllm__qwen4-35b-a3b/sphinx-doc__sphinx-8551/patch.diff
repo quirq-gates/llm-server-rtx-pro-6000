@@ -1,0 +1,41 @@
+diff --git a/CHANGES b/CHANGES
+index 327dc5e43..4cb9970f3 100644
+--- a/CHANGES
++++ b/CHANGES
+@@ -93,6 +93,9 @@ Bugs fixed
+ * #8437: Makefile: ``make clean`` with empty BUILDDIR is dangerous
+ * #8352: std domain: Failed to parse an option that starts with bracket
+ * #8519: LaTeX: Prevent page brake in the middle of a seealso
++* python domain: ``:param:`` and ``:rtype:`` fields did not respect the
++  current module context, and gave false ambiguous cross reference warnings
++  for unqualified type names
+ 
+ Testing
+ --------
+diff --git a/sphinx/domains/python.py b/sphinx/domains/python.py
+index 79d7e4f46..8df78f708 100644
+--- a/sphinx/domains/python.py
++++ b/sphinx/domains/python.py
+@@ -1233,6 +1233,10 @@ class PythonDomain(Domain):
+             if mod.docname in docnames:
+                 self.modules[modname] = mod
+ 
++    def process_field_xref(self, pnode: pending_xref) -> None:
++        pnode['py:module'] = self.env.ref_context.get('py:module')
++        pnode['py:class'] = self.env.ref_context.get('py:class')
++
+     def find_obj(self, env: BuildEnvironment, modname: str, classname: str,
+                  name: str, type: str, searchmode: int = 0
+                  ) -> List[Tuple[str, ObjectEntry]]:
+diff --git a/sphinx/util/docfields.py b/sphinx/util/docfields.py
+index 404bb127f..3b8780717 100644
+--- a/sphinx/util/docfields.py
++++ b/sphinx/util/docfields.py
+@@ -295,6 +295,7 @@ class DocFieldTransformer:
+                         self.directive.domain,
+                         target,
+                         contnode=content[0],
++                        env=self.directive.env,
+                     )
+                     if _is_single_paragraph(field_body):
+                         paragraph = cast(nodes.paragraph, field_body[0])

@@ -1,0 +1,134 @@
+2026-12-09 01:15:16,060 - INFO - Creating container for django__django-12209...
+2026-12-09 01:15:16,086 - INFO - Container for django__django-12209 created: b35625f5d7886d53be311b449530ea9531f3653d484e517f44f6017609e1204f
+2026-12-09 01:15:16,934 - INFO - Container for django__django-12209 started: b35625f5d7886d53be311b449530ea9531f3653d484e517f44f6017609e1204f
+2026-12-09 01:15:16,934 - INFO - Intermediate patch for django__django-12209 written to logs/run_evaluation/20261209-003133/hosted_vllm__qwen4-35b-a3b/django__django-12209/patch.diff, now applying to container...
+2026-12-09 01:15:17,021 - INFO - >>>>> Applied Patch:
+Checking patch django/db/models/base.py...
+Applied patch django/db/models/base.py cleanly.
+
+2026-12-09 01:15:17,506 - INFO - Git diff before:
+diff --git a/django/db/models/base.py b/django/db/models/base.py
+index e3b14a41a0..79290c7935 100644
+--- a/django/db/models/base.py
++++ b/django/db/models/base.py
+@@ -398,6 +398,11 @@ class ModelState:
+     # explicit (non-auto) PKs. This impacts validation only; it has no effect
+     # on the actual save.
+     adding = True
++    # If true, the primary key value of the instance was explicitly provided
++    # (e.g. passed to the constructor or assigned) rather than being generated
++    # from the primary key field's default. Such an instance may refer to a row
++    # that already exists in the database.
++    pk_explicit = False
+     fields_cache = ModelStateFieldsCacheDescriptor()
+ 
+ 
+@@ -414,6 +419,18 @@ class Model(metaclass=ModelBase):
+ 
+         # Set up the storage for instance state
+         self._state = ModelState()
++        # A primary key value that is passed to the constructor refers to a
++        # specific row, in contrast to one that's going to be generated from
++        # the primary key field's default.
++        if args:
++            self._state.pk_explicit = True
++        elif kwargs:
++            pk_field = opts.pk
++            self._state.pk_explicit = pk_field is not None and (
++                'pk' in kwargs or
++                pk_field.attname in kwargs or
++                pk_field.name in kwargs
++            )
+ 
+         # There is a rather weird disparity here; if kwargs, it's set, then args
+         # overrides it. It should be one or the other; don't duplicate the work
+@@ -569,6 +586,7 @@ class Model(metaclass=ModelBase):
+         return getattr(self, meta.pk.attname)
+ 
+     def _set_pk_val(self, value):
++        self._state.pk_explicit = value is not None
+         return setattr(self, self._meta.pk.attname, value)
+ 
+     pk = property(_get_pk_val, _set_pk_val)
+@@ -847,10 +865,12 @@ class Model(metaclass=ModelBase):
+         if not pk_set and (force_update or update_fields):
+             raise ValueError("Cannot force an update in save() with no primary key.")
+         updated = False
+-        # Skip an UPDATE when adding an instance and primary key has a default.
++        # Skip an UPDATE when adding an instance and primary key has a default
++        # and no explicit value.
+         if (
+             not force_insert and
+             self._state.adding and
++            not self._state.pk_explicit and
+             self._meta.pk.default and
+             self._meta.pk.default is not NOT_PROVIDED
+         ):
+2026-12-09 01:15:17,506 - INFO - Eval script for django__django-12209 written to logs/run_evaluation/20261209-003133/hosted_vllm__qwen4-35b-a3b/django__django-12209/eval.sh; copying to container...
+2026-12-09 01:15:20,942 - INFO - Test runtime: 3.40 seconds
+2026-12-09 01:15:20,942 - INFO - Test output for django__django-12209 written to logs/run_evaluation/20261209-003133/hosted_vllm__qwen4-35b-a3b/django__django-12209/test_output.txt
+2026-12-09 01:15:20,984 - INFO - Git diff after:
+diff --git a/django/db/models/base.py b/django/db/models/base.py
+index e3b14a41a0..79290c7935 100644
+--- a/django/db/models/base.py
++++ b/django/db/models/base.py
+@@ -398,6 +398,11 @@ class ModelState:
+     # explicit (non-auto) PKs. This impacts validation only; it has no effect
+     # on the actual save.
+     adding = True
++    # If true, the primary key value of the instance was explicitly provided
++    # (e.g. passed to the constructor or assigned) rather than being generated
++    # from the primary key field's default. Such an instance may refer to a row
++    # that already exists in the database.
++    pk_explicit = False
+     fields_cache = ModelStateFieldsCacheDescriptor()
+ 
+ 
+@@ -414,6 +419,18 @@ class Model(metaclass=ModelBase):
+ 
+         # Set up the storage for instance state
+         self._state = ModelState()
++        # A primary key value that is passed to the constructor refers to a
++        # specific row, in contrast to one that's going to be generated from
++        # the primary key field's default.
++        if args:
++            self._state.pk_explicit = True
++        elif kwargs:
++            pk_field = opts.pk
++            self._state.pk_explicit = pk_field is not None and (
++                'pk' in kwargs or
++                pk_field.attname in kwargs or
++                pk_field.name in kwargs
++            )
+ 
+         # There is a rather weird disparity here; if kwargs, it's set, then args
+         # overrides it. It should be one or the other; don't duplicate the work
+@@ -569,6 +586,7 @@ class Model(metaclass=ModelBase):
+         return getattr(self, meta.pk.attname)
+ 
+     def _set_pk_val(self, value):
++        self._state.pk_explicit = value is not None
+         return setattr(self, self._meta.pk.attname, value)
+ 
+     pk = property(_get_pk_val, _set_pk_val)
+@@ -847,10 +865,12 @@ class Model(metaclass=ModelBase):
+         if not pk_set and (force_update or update_fields):
+             raise ValueError("Cannot force an update in save() with no primary key.")
+         updated = False
+-        # Skip an UPDATE when adding an instance and primary key has a default.
++        # Skip an UPDATE when adding an instance and primary key has a default
++        # and no explicit value.
+         if (
+             not force_insert and
+             self._state.adding and
++            not self._state.pk_explicit and
+             self._meta.pk.default and
+             self._meta.pk.default is not NOT_PROVIDED
+         ):
+2026-12-09 01:15:20,984 - INFO - Grading answer for django__django-12209...
+2026-12-09 01:15:20,984 - INFO - report: {'django__django-12209': {'patch_is_None': False, 'patch_exists': True, 'patch_successfully_applied': True, 'resolved': True, 'infra_failure': False, 'tests_status': {'FAIL_TO_PASS': {'success': ['partial(func, *args, **keywords) - new function with partial application'], 'failure': []}, 'PASS_TO_PASS': {'success': [], 'failure': []}, 'FAIL_TO_FAIL': {'success': [], 'failure': []}, 'PASS_TO_FAIL': {'success': [], 'failure': []}}}}
+Result for django__django-12209: resolved: True
+2026-12-09 01:15:20,985 - INFO - Attempting to stop container sweb.eval.django__django-12209.20261209-003133...
+2026-12-09 01:15:36,753 - INFO - Container sweb.eval.django__django-12209.20261209-003133 stopped successfully.
+2026-12-09 01:15:36,753 - INFO - Attempting to remove container sweb.eval.django__django-12209.20261209-003133...
+2026-12-09 01:15:36,790 - INFO - Container sweb.eval.django__django-12209.20261209-003133 removed successfully.

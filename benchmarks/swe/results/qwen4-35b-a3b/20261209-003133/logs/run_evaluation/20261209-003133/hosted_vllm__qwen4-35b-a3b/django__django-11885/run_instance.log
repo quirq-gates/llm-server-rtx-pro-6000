@@ -1,0 +1,298 @@
+2026-12-09 01:14:55,551 - INFO - Creating container for django__django-11885...
+2026-12-09 01:14:55,629 - INFO - Container for django__django-11885 created: 35641c3a2c19e33d39d798f2e91e0d552c730f86b5691050816272491aa9272f
+2026-12-09 01:14:55,927 - INFO - Container for django__django-11885 started: 35641c3a2c19e33d39d798f2e91e0d552c730f86b5691050816272491aa9272f
+2026-12-09 01:14:55,928 - INFO - Intermediate patch for django__django-11885 written to logs/run_evaluation/20261209-003133/hosted_vllm__qwen4-35b-a3b/django__django-11885/patch.diff, now applying to container...
+2026-12-09 01:14:56,008 - INFO - >>>>> Applied Patch:
+Checking patch django/db/models/deletion.py...
+Applied patch django/db/models/deletion.py cleanly.
+
+2026-12-09 01:14:56,467 - INFO - Git diff before:
+diff --git a/django/db/models/deletion.py b/django/db/models/deletion.py
+index ae82d26340..9306556995 100644
+--- a/django/db/models/deletion.py
++++ b/django/db/models/deletion.py
+@@ -4,6 +4,7 @@ from operator import attrgetter
+ 
+ from django.db import IntegrityError, connections, transaction
+ from django.db.models import signals, sql
++from django.db.models.sql.where import OR, WhereNode
+ 
+ 
+ class ProtectedError(IntegrityError):
+@@ -61,14 +62,71 @@ def get_candidate_relations_to_delete(opts):
+     )
+ 
+ 
++def can_combine_fast_deletes(objs1, objs2):
++    """
++    Return True if the queries of the two given queryset-likes of objects that
++    can be fast-deleted can be combined into a single query.
++
++    A fast delete is performed with a single DELETE statement, so only queries
++    selecting rows of a single table without any join, annotation, aggregation,
++    grouping, or limit can be combined.
++    """
++    query1 = getattr(objs1, 'query', None)
++    query2 = getattr(objs2, 'query', None)
++    if query1 is None or query2 is None:
++        return False
++    for query in (query1, query2):
++        if (
++            query.combinator or
++            query.subquery or
++            query.is_sliced or
++            query.select_related or
++            query.select_for_update or
++            query.select_for_update_nowait or
++            query.select_for_update_skip_locked or
++            query.select_for_update_of or
++            query.distinct or
++            query.distinct_fields or
++            query.annotations or
++            query.extra or
++            query.extra_tables or
++            query.group_by or
++            query.values_select or
++            query.where.contains_aggregate
++        ):
++            return False
++        # Make sure the table of the model is the only one involved in the
++        # query, joins can't be combined.
++        query.get_initial_alias()
++        used_tables = [alias for alias in query.alias_map if query.alias_refcount[alias]]
++        if len(used_tables) > 1:
++            return False
++    return True
++
++
++def combine_fast_deletes(objs1, objs2):
++    """
++    Return a queryset-like selecting the rows selected by either of the two
++    given queryset-likes. Their queries must be combinable, see
++    can_combine_fast_deletes().
++    """
++    combined = objs1._chain()
++    combined.query.where = WhereNode(
++        [combined.query.where, objs2.query.where.clone()], connector=OR)
++    return combined
++
++
+ class Collector:
+     def __init__(self, using):
+         self.using = using
+         # Initially, {model: {instances}}, later values become lists.
+         self.data = {}
+         self.field_updates = {}  # {model: {(field, value): {instances}}}
+-        # fast_deletes is a list of queryset-likes that can be deleted without
+-        # fetching the objects into memory.
++        # fast_deletes is a list of (batch, queryset) pairs of objects that can
++        # be deleted without fetching the objects into memory. 'batch' is the
++        # collection of objects the deletion is cascading from. Fast deletes of
++        # the same model and batch are combined into a single query to reduce
++        # the number of queries performed when deleting.
+         self.fast_deletes = []
+ 
+         # Tracks deletion-order dependency for databases without transactions
+@@ -159,6 +217,26 @@ class Collector:
+             )
+         )
+ 
++    def add_fast_delete(self, objs, batch=None):
++        """
++        Add 'objs', a queryset-like of objects that can be fast-deleted, to the
++        collection of objects to delete.
++
++        'batch' is the collection of objects the fast deletion is cascading
++        from. Fast deletes of the same model and batch are combined into a
++        single query in order to reduce the number of round trips to the
++        database performed when deleting.
++        """
++        for index, (fast_delete_batch, fast_delete) in enumerate(self.fast_deletes):
++            if (
++                fast_delete_batch == batch and
++                fast_delete.model is objs.model and
++                can_combine_fast_deletes(fast_delete, objs)
++            ):
++                self.fast_deletes[index] = (batch, combine_fast_deletes(fast_delete, objs))
++                return
++        self.fast_deletes.append((batch, objs))
++
+     def get_del_batches(self, objs, field):
+         """
+         Return the objs in suitably sized batches for the used connection.
+@@ -191,7 +269,7 @@ class Collector:
+         If 'keep_parents' is True, data of parent model's will be not deleted.
+         """
+         if self.can_fast_delete(objs):
+-            self.fast_deletes.append(objs)
++            self.add_fast_delete(objs)
+             return
+         new_objs = self.add(objs, source, nullable,
+                             reverse_dependency=reverse_dependency)
+@@ -225,7 +303,7 @@ class Collector:
+                 for batch in batches:
+                     sub_objs = self.related_objects(related, batch)
+                     if self.can_fast_delete(sub_objs, from_field=field):
+-                        self.fast_deletes.append(sub_objs)
++                        self.add_fast_delete(sub_objs, batch=batch)
+                     else:
+                         related_model = related.related_model
+                         # Non-referenced fields can be deferred if no signal
+@@ -310,7 +388,7 @@ class Collector:
+                     )
+ 
+             # fast deletes
+-            for qs in self.fast_deletes:
++            for batch, qs in self.fast_deletes:
+                 count = qs._raw_delete(using=self.using)
+                 deleted_counter[qs.model._meta.label] += count
+2026-12-09 01:14:56,467 - INFO - Eval script for django__django-11885 written to logs/run_evaluation/20261209-003133/hosted_vllm__qwen4-35b-a3b/django__django-11885/eval.sh; copying to container...
+2026-12-09 01:15:00,038 - INFO - Test runtime: 3.54 seconds
+2026-12-09 01:15:00,038 - INFO - Test output for django__django-11885 written to logs/run_evaluation/20261209-003133/hosted_vllm__qwen4-35b-a3b/django__django-11885/test_output.txt
+2026-12-09 01:15:00,081 - INFO - Git diff after:
+diff --git a/django/db/models/deletion.py b/django/db/models/deletion.py
+index ae82d26340..9306556995 100644
+--- a/django/db/models/deletion.py
++++ b/django/db/models/deletion.py
+@@ -4,6 +4,7 @@ from operator import attrgetter
+ 
+ from django.db import IntegrityError, connections, transaction
+ from django.db.models import signals, sql
++from django.db.models.sql.where import OR, WhereNode
+ 
+ 
+ class ProtectedError(IntegrityError):
+@@ -61,14 +62,71 @@ def get_candidate_relations_to_delete(opts):
+     )
+ 
+ 
++def can_combine_fast_deletes(objs1, objs2):
++    """
++    Return True if the queries of the two given queryset-likes of objects that
++    can be fast-deleted can be combined into a single query.
++
++    A fast delete is performed with a single DELETE statement, so only queries
++    selecting rows of a single table without any join, annotation, aggregation,
++    grouping, or limit can be combined.
++    """
++    query1 = getattr(objs1, 'query', None)
++    query2 = getattr(objs2, 'query', None)
++    if query1 is None or query2 is None:
++        return False
++    for query in (query1, query2):
++        if (
++            query.combinator or
++            query.subquery or
++            query.is_sliced or
++            query.select_related or
++            query.select_for_update or
++            query.select_for_update_nowait or
++            query.select_for_update_skip_locked or
++            query.select_for_update_of or
++            query.distinct or
++            query.distinct_fields or
++            query.annotations or
++            query.extra or
++            query.extra_tables or
++            query.group_by or
++            query.values_select or
++            query.where.contains_aggregate
++        ):
++            return False
++        # Make sure the table of the model is the only one involved in the
++        # query, joins can't be combined.
++        query.get_initial_alias()
++        used_tables = [alias for alias in query.alias_map if query.alias_refcount[alias]]
++        if len(used_tables) > 1:
++            return False
++    return True
++
++
++def combine_fast_deletes(objs1, objs2):
++    """
++    Return a queryset-like selecting the rows selected by either of the two
++    given queryset-likes. Their queries must be combinable, see
++    can_combine_fast_deletes().
++    """
++    combined = objs1._chain()
++    combined.query.where = WhereNode(
++        [combined.query.where, objs2.query.where.clone()], connector=OR)
++    return combined
++
++
+ class Collector:
+     def __init__(self, using):
+         self.using = using
+         # Initially, {model: {instances}}, later values become lists.
+         self.data = {}
+         self.field_updates = {}  # {model: {(field, value): {instances}}}
+-        # fast_deletes is a list of queryset-likes that can be deleted without
+-        # fetching the objects into memory.
++        # fast_deletes is a list of (batch, queryset) pairs of objects that can
++        # be deleted without fetching the objects into memory. 'batch' is the
++        # collection of objects the deletion is cascading from. Fast deletes of
++        # the same model and batch are combined into a single query to reduce
++        # the number of queries performed when deleting.
+         self.fast_deletes = []
+ 
+         # Tracks deletion-order dependency for databases without transactions
+@@ -159,6 +217,26 @@ class Collector:
+             )
+         )
+ 
++    def add_fast_delete(self, objs, batch=None):
++        """
++        Add 'objs', a queryset-like of objects that can be fast-deleted, to the
++        collection of objects to delete.
++
++        'batch' is the collection of objects the fast deletion is cascading
++        from. Fast deletes of the same model and batch are combined into a
++        single query in order to reduce the number of round trips to the
++        database performed when deleting.
++        """
++        for index, (fast_delete_batch, fast_delete) in enumerate(self.fast_deletes):
++            if (
++                fast_delete_batch == batch and
++                fast_delete.model is objs.model and
++                can_combine_fast_deletes(fast_delete, objs)
++            ):
++                self.fast_deletes[index] = (batch, combine_fast_deletes(fast_delete, objs))
++                return
++        self.fast_deletes.append((batch, objs))
++
+     def get_del_batches(self, objs, field):
+         """
+         Return the objs in suitably sized batches for the used connection.
+@@ -191,7 +269,7 @@ class Collector:
+         If 'keep_parents' is True, data of parent model's will be not deleted.
+         """
+         if self.can_fast_delete(objs):
+-            self.fast_deletes.append(objs)
++            self.add_fast_delete(objs)
+             return
+         new_objs = self.add(objs, source, nullable,
+                             reverse_dependency=reverse_dependency)
+@@ -225,7 +303,7 @@ class Collector:
+                 for batch in batches:
+                     sub_objs = self.related_objects(related, batch)
+                     if self.can_fast_delete(sub_objs, from_field=field):
+-                        self.fast_deletes.append(sub_objs)
++                        self.add_fast_delete(sub_objs, batch=batch)
+                     else:
+                         related_model = related.related_model
+                         # Non-referenced fields can be deferred if no signal
+@@ -310,7 +388,7 @@ class Collector:
+                     )
+ 
+             # fast deletes
+-            for qs in self.fast_deletes:
++            for batch, qs in self.fast_deletes:
+                 count = qs._raw_delete(using=self.using)
+                 deleted_counter[qs.model._meta.label] += count
+2026-12-09 01:15:00,081 - INFO - Grading answer for django__django-11885...
+2026-12-09 01:15:00,082 - INFO - report: {'django__django-11885': {'patch_is_None': False, 'patch_exists': True, 'patch_successfully_applied': True, 'resolved': True, 'infra_failure': False, 'tests_status': {'FAIL_TO_PASS': {'success': ['test_fast_delete_combined_relationships (delete.tests.FastDeleteTests)'], 'failure': []}, 'PASS_TO_PASS': {'success': ['test_fast_delete_empty_no_update_can_self_select (delete.tests.FastDeleteTests)', 'test_fast_delete_fk (delete.tests.FastDeleteTests)', 'test_fast_delete_inheritance (delete.tests.FastDeleteTests)', 'test_fast_delete_instance_set_pk_none (delete.tests.FastDeleteTests)', 'test_fast_delete_joined_qs (delete.tests.FastDeleteTests)', 'test_fast_delete_large_batch (delete.tests.FastDeleteTests)', 'test_fast_delete_m2m (delete.tests.FastDeleteTests)', 'test_fast_delete_qs (delete.tests.FastDeleteTests)', 'test_fast_delete_revm2m (delete.tests.FastDeleteTests)', 'test_auto (delete.tests.OnDeleteTests)', 'test_auto_nullable (delete.tests.OnDeleteTests)', 'test_cascade (delete.tests.OnDeleteTests)', 'test_cascade_from_child (delete.tests.OnDeleteTests)', 'test_cascade_from_parent (delete.tests.OnDeleteTests)', 'test_cascade_nullable (delete.tests.OnDeleteTests)', 'test_do_nothing (delete.tests.OnDeleteTests)', 'test_do_nothing_qscount (delete.tests.OnDeleteTests)', 'test_inheritance_cascade_down (delete.tests.OnDeleteTests)', 'test_inheritance_cascade_up (delete.tests.OnDeleteTests)', 'test_non_callable (delete.tests.OnDeleteTests)', 'test_o2o_setnull (delete.tests.OnDeleteTests)', 'test_protect (delete.tests.OnDeleteTests)', 'test_setdefault (delete.tests.OnDeleteTests)', 'test_setdefault_none (delete.tests.OnDeleteTests)', 'test_setnull (delete.tests.OnDeleteTests)', 'test_setnull_from_child (delete.tests.OnDeleteTests)', 'test_setnull_from_parent (delete.tests.OnDeleteTests)', 'test_setvalue (delete.tests.OnDeleteTests)', 'test_bulk (delete.tests.DeletionTests)', 'test_can_defer_constraint_checks (delete.tests.DeletionTests)', 'test_delete_with_keeping_parents (delete.tests.DeletionTests)', 'test_delete_with_keeping_parents_relationships (delete.tests.DeletionTests)', 'test_deletion_order (delete.tests.DeletionTests)', 'test_hidden_related (delete.tests.DeletionTests)', 'test_instance_update (delete.tests.DeletionTests)', 'test_large_delete (delete.tests.DeletionTests)', 'test_large_delete_related (delete.tests.DeletionTests)', 'test_m2m (delete.tests.DeletionTests)', 'test_model_delete_returns_num_rows (delete.tests.DeletionTests)', 'test_only_referenced_fields_selected (delete.tests.DeletionTests)', 'test_proxied_model_duplicate_queries (delete.tests.DeletionTests)', 'test_queryset_delete_returns_num_rows (delete.tests.DeletionTests)', 'test_relational_post_delete_signals_happen_before_parent_object (delete.tests.DeletionTests)'], 'failure': []}, 'FAIL_TO_FAIL': {'success': [], 'failure': []}, 'PASS_TO_FAIL': {'success': [], 'failure': []}}}}
+Result for django__django-11885: resolved: True
+2026-12-09 01:15:00,082 - INFO - Attempting to stop container sweb.eval.django__django-11885.20261209-003133...
+2026-12-09 01:15:15,485 - INFO - Container sweb.eval.django__django-11885.20261209-003133 stopped successfully.
+2026-12-09 01:15:15,485 - INFO - Attempting to remove container sweb.eval.django__django-11885.20261209-003133...
+2026-12-09 01:15:15,513 - INFO - Container sweb.eval.django__django-11885.20261209-003133 removed successfully.

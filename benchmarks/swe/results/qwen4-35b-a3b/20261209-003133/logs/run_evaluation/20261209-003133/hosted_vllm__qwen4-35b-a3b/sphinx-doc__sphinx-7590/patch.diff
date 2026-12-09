@@ -1,0 +1,82 @@
+diff --git a/sphinx/domains/cpp.py b/sphinx/domains/cpp.py
+index fe52d881d..42348a466 100644
+--- a/sphinx/domains/cpp.py
++++ b/sphinx/domains/cpp.py
+@@ -298,6 +298,10 @@ T = TypeVar('T')
+ 
+ _string_re = re.compile(r"[LuU8]?('([^'\\]*(?:\\.[^'\\]*)*)'"
+                         r'|"([^"\\]*(?:\\.[^"\\]*)*)")', re.S)
++# the suffix of a user-defined-literal is an identifier which is directly
++# attached to a literal, for example the "_s" in 1_s or the "q_J" in 1.0q_J
++# see https://en.cppreference.com/w/cpp/language/expressions#User-defined_literals
++_user_defined_literal_suffix_re = re.compile(r'[a-zA-Z_][a-zA-Z0-9_]*')
+ _visibility_re = re.compile(r'\b(public|private|protected)\b')
+ _operator_re = re.compile(r'''(?x)
+         \[\s*\]
+@@ -856,9 +860,13 @@ class ASTStringLiteral(ASTLiteral):
+ 
+ 
+ class ASTCharLiteral(ASTLiteral):
+-    def __init__(self, prefix: str, data: str) -> None:
++    def __init__(self, prefix: str, data: str,
++                 literalOperator: Optional[str] = None) -> None:
+         self.prefix = prefix  # may be None when no prefix
+         self.data = data
++        # the suffix of a user-defined-literal (may be None for a
++        # plain character literal)
++        self.literalOperator = literalOperator
+         assert prefix in _id_char_from_prefix
+         self.type = _id_char_from_prefix[prefix]
+         decoded = data.encode().decode('unicode-escape')
+@@ -869,9 +877,12 @@ class ASTCharLiteral(ASTLiteral):
+ 
+     def _stringify(self, transform: StringifyTransform) -> str:
+         if self.prefix is None:
+-            return "'" + self.data + "'"
++            txt = "'" + self.data + "'"
+         else:
+-            return self.prefix + "'" + self.data + "'"
++            txt = self.prefix + "'" + self.data + "'"
++        if self.literalOperator is not None:
++            txt += self.literalOperator
++        return txt
+ 
+     def get_id(self, version: int) -> str:
+         return self.type + str(self.value)
+@@ -4664,25 +4675,34 @@ class DefinitionParser(BaseParser):
+             if self.match(regex):
+                 while self.current_char in 'uUlLfF':
+                     self.pos += 1
++                # a user-defined-literal suffix is directly attached to the
++                # literal, therefore no whitespace is skipped here
++                self.match(_user_defined_literal_suffix_re)
+                 return ASTNumberLiteral(self.definition[pos:self.pos])
+ 
+         string = self._parse_string()
+         if string is not None:
++            if self.match(_user_defined_literal_suffix_re):
++                string += self.matched_text
+             return ASTStringLiteral(string)
+ 
+         # character-literal
+         if self.match(char_literal_re):
+             prefix = self.last_match.group(1)  # may be None when no prefix
+             data = self.last_match.group(2)
++            # a user-defined-literal suffix is directly attached to the
++            # literal, therefore no whitespace is skipped here
++            literalOperator = None
++            if self.match(_user_defined_literal_suffix_re):
++                literalOperator = self.matched_text
+             try:
+-                return ASTCharLiteral(prefix, data)
++                return ASTCharLiteral(prefix, data, literalOperator)
+             except UnicodeDecodeError as e:
+                 self.fail("Can not handle character literal. Internal error was: %s" % e)
+             except UnsupportedMultiCharacterCharLiteral:
+                 self.fail("Can not handle character literal"
+                           " resulting in multiple decoded characters.")
+ 
+-        # TODO: user-defined lit
+         return None
+ 
+     def _parse_fold_or_paren_expression(self) -> ASTExpression:

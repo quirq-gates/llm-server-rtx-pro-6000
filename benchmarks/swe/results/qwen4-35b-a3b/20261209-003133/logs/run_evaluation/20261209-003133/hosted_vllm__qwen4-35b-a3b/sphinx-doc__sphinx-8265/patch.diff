@@ -1,0 +1,35 @@
+diff --git a/sphinx/pycode/ast.py b/sphinx/pycode/ast.py
+index 9bafff11c..69d0b734b 100644
+--- a/sphinx/pycode/ast.py
++++ b/sphinx/pycode/ast.py
+@@ -166,14 +166,28 @@ class _UnparseVisitor(ast.NodeVisitor):
+         return "{" + ", ".join(self.visit(e) for e in node.elts) + "}"
+ 
+     def visit_Subscript(self, node: ast.Subscript) -> str:
+-        return "%s[%s]" % (self.visit(node.value), self.visit(node.slice))
++        return "%s[%s]" % (self.visit(node.value), self._visit_subscript(node.slice))
++
++    def _visit_subscript(self, node: ast.AST) -> str:
++        """Unparse a slice expression of a subscript.
++
++        A tuple value used as a slice of subscript (ex. ``Tuple[int, str]``) is
++        not wrapped by parentheses.
++        """
++        if isinstance(node, ast.Index):  # for Python 3.8 or earlier
++            node = node.value
++
++        if isinstance(node, ast.Tuple) and node.elts:
++            return ", ".join(self.visit(e) for e in node.elts)
++        else:
++            return self.visit(node)
+ 
+     def visit_UnaryOp(self, node: ast.UnaryOp) -> str:
+         return "%s %s" % (self.visit(node.op), self.visit(node.operand))
+ 
+     def visit_Tuple(self, node: ast.Tuple) -> str:
+         if node.elts:
+-            return ", ".join(self.visit(e) for e in node.elts)
++            return "({})".format(", ".join(self.visit(e) for e in node.elts))
+         else:
+             return "()"
+ 

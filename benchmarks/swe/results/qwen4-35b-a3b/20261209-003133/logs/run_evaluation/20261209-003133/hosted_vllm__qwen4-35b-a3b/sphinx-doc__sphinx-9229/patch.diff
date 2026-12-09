@@ -1,0 +1,65 @@
+diff --git a/CHANGES b/CHANGES
+index da8580fe6..3f9e8d485 100644
+--- a/CHANGES
++++ b/CHANGES
+@@ -44,6 +44,9 @@ Features added
+ Bugs fixed
+ ----------
+ 
++* #8241: autodoc: The default ``alias of ...`` message for type aliases is
++  suppressed if the alias has its own docstring (or a docstring-comment);
++  previously both of them were rendered
+ * #8872: autodoc: stacked singledispatches are wrongly rendered
+ * #8597: autodoc: a docsting having metadata only should be treated as
+   undocumented
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index 1f4c98284..504a0ab54 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -1781,6 +1781,19 @@ class DataDocumenterMixinBase:
+         """Check :value: header should be suppressed."""
+         return False
+ 
++    def has_own_docstring(self) -> bool:
++        """Check the object has a docstring or not.
++
++        A docstring means a documentation which is written by users; it is
++        obtained from the docstring of the object, or a docstring-comment
++        for the object.
++        """
++        docstrings = self.get_doc()  # type: ignore
++        if not docstrings:
++            return False
++
++        return any(line.strip() for docstring in docstrings for line in docstring)
++
+     def update_content(self, more_content: StringList) -> None:
+         """Update docstring for the NewType object."""
+         pass
+@@ -1797,7 +1810,7 @@ class GenericAliasMixin(DataDocumenterMixinBase):
+                 super().should_suppress_directive_header())
+ 
+     def update_content(self, more_content: StringList) -> None:
+-        if inspect.isgenericalias(self.object):
++        if inspect.isgenericalias(self.object) and not self.has_own_docstring():
+             more_content.append(_('alias of %s') % restify(self.object), '')
+             more_content.append('', '')
+ 
+@@ -1815,7 +1828,7 @@ class NewTypeMixin(DataDocumenterMixinBase):
+                 super().should_suppress_directive_header())
+ 
+     def update_content(self, more_content: StringList) -> None:
+-        if inspect.isNewType(self.object):
++        if inspect.isNewType(self.object) and not self.has_own_docstring():
+             supertype = restify(self.object.__supertype__)
+             more_content.append(_('alias of %s') % supertype, '')
+             more_content.append('', '')
+@@ -1848,7 +1861,7 @@ class TypeVarMixin(DataDocumenterMixinBase):
+             return super().get_doc()  # type: ignore
+ 
+     def update_content(self, more_content: StringList) -> None:
+-        if isinstance(self.object, TypeVar):
++        if isinstance(self.object, TypeVar) and not self.has_own_docstring():
+             attrs = [repr(self.object.__name__)]
+             for constraint in self.object.__constraints__:
+                 attrs.append(stringify_typehint(constraint))

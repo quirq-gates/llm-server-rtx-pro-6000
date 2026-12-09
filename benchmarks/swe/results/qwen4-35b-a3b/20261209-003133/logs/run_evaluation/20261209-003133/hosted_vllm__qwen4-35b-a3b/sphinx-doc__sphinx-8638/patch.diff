@@ -1,0 +1,107 @@
+diff --git a/doc/usage/restructuredtext/domains.rst b/doc/usage/restructuredtext/domains.rst
+index b659ba8f3..a006248dd 100644
+--- a/doc/usage/restructuredtext/domains.rst
++++ b/doc/usage/restructuredtext/domains.rst
+@@ -602,8 +602,13 @@ in the current module, or the built-in function of that name.  In contrast,
+ ``foo`` module.
+ 
+ Normally, names in these roles are searched first without any further
+-qualification, then with the current module name prepended, then with the
+-current module and class name (if any) prepended.  If you prefix the name with
++qualification, then with the current class name prepended, then with the
++current module and class name (if any) prepended, and then with the current
++module name prepended.  That is, the names of the inner scopes are searched
++before the ones of the outer scopes, so that a name which is defined in the
++currently documented class is preferred to a same named name which is defined
++in an outer scope; for example, a module level variable does not shadow an
++attribute of the class that is being documented.  If you prefix the name with
+ a dot, this order is reversed.  For example, in the documentation of Python's
+ :mod:`codecs` module, ``:py:func:`open``` always refers to the built-in
+ function, while ``:py:func:`.open``` refers to :func:`codecs.open`.
+diff --git a/sphinx/domains/python.py b/sphinx/domains/python.py
+index 000e2e8d3..861606dbe 100644
+--- a/sphinx/domains/python.py
++++ b/sphinx/domains/python.py
+@@ -1137,6 +1137,28 @@ class PythonDomain(Domain):
+ 
+         matches = []  # type: List[Tuple[str, ObjectEntry]]
+ 
++        # The candidate names of the object; they are searched in the order of
++        # the precedence of their scopes.  The names which are scoped by the
++        # current class are searched before the ones that are scoped by the
++        # current module only.  Otherwise an object of the same name which is
++        # defined in an outer scope (for example, a module level variable which
++        # is named like an attribute of a class) would shadow the object that
++        # belongs to the current scope.
++        scoped_names = []  # type: List[str]
++        if classname:
++            scoped_names.append(classname + '.' + name)
++        if modname and classname:
++            scoped_names.append(modname + '.' + classname + '.' + name)
++        if modname:
++            scoped_names.append(modname + '.' + name)
++
++        if searchmode == 1:
++            # if the name is prefixed with a dot, the more specific namespaces
++            # are searched first
++            searchnames = scoped_names + [name]
++        else:
++            searchnames = [name] + scoped_names
++
+         newname = None
+         if searchmode == 1:
+             if type is None:
+@@ -1144,36 +1166,26 @@ class PythonDomain(Domain):
+             else:
+                 objtypes = self.objtypes_for_role(type)
+             if objtypes is not None:
+-                if modname and classname:
+-                    fullname = modname + '.' + classname + '.' + name
+-                    if fullname in self.objects and self.objects[fullname].objtype in objtypes:
+-                        newname = fullname
++                for searchname in searchnames:
++                    if searchname in self.objects and \
++                       self.objects[searchname].objtype in objtypes:
++                        newname = searchname
++                        break
+                 if not newname:
+-                    if modname and modname + '.' + name in self.objects and \
+-                       self.objects[modname + '.' + name].objtype in objtypes:
+-                        newname = modname + '.' + name
+-                    elif name in self.objects and self.objects[name].objtype in objtypes:
+-                        newname = name
+-                    else:
+-                        # "fuzzy" searching mode
+-                        searchname = '.' + name
+-                        matches = [(oname, self.objects[oname]) for oname in self.objects
+-                                   if oname.endswith(searchname) and
+-                                   self.objects[oname].objtype in objtypes]
++                    # "fuzzy" searching mode
++                    searchname = '.' + name
++                    matches = [(oname, self.objects[oname]) for oname in self.objects
++                               if oname.endswith(searchname) and
++                               self.objects[oname].objtype in objtypes]
+         else:
+             # NOTE: searching for exact match, object type is not considered
+-            if name in self.objects:
+-                newname = name
+-            elif type == 'mod':
+-                # only exact matches allowed for modules
+-                return []
+-            elif classname and classname + '.' + name in self.objects:
+-                newname = classname + '.' + name
+-            elif modname and modname + '.' + name in self.objects:
+-                newname = modname + '.' + name
+-            elif modname and classname and \
+-                    modname + '.' + classname + '.' + name in self.objects:
+-                newname = modname + '.' + classname + '.' + name
++            for searchname in searchnames:
++                if type == 'mod' and searchname != name:
++                    # only exact matches allowed for modules
++                    continue
++                if searchname in self.objects:
++                    newname = searchname
++                    break
+         if newname is not None:
+             matches.append((newname, self.objects[newname]))
+         return matches

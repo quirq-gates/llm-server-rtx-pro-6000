@@ -79,6 +79,12 @@ benchmarks/perf/
   dashboard/index.html          the chart page (for a Claude "Data" dashboard)
   preview/render.py             renders that page locally to PNG with Playwright
   results/<model>/<run>/        raw and summarized results, one folder per run, each with a README
+benchmarks/swe/
+  README.md                     agentic coding benchmark guide: SWE-bench Verified Mini, harness, grading, files
+  run_swe.sh                    runs mini-SWE-agent on the 50 tasks against the server, then the official grader
+  summarize.py                  results.csv, summary.json, readable trajectories and a README per run
+  tasks.csv, mini_ids.txt       the 50 tasks: repo, difficulty, issue title, test counts
+  results/<model>/<run>/        every agent conversation, patch, test log and grade
 docs/                           images used in this README
 ```
 
@@ -189,3 +195,19 @@ Every step uses a fresh random seed, so no step is served from the prefix cache 
 (worst case: every user sends a brand-new prompt). Synthetic random-token prompts make the speculative
 decoder's acceptance rate jumpy, so the per-user writing speed in the context test varies between
 ~120 and ~300 tokens/s without a real trend.
+
+## 6. Agentic coding benchmark: SWE-bench Verified Mini
+
+**Full guide: [benchmarks/swe/README.md](benchmarks/swe/README.md).** The model works alone in a
+terminal on 50 real GitHub issues from Django and Sphinx, through
+[mini-SWE-agent](https://github.com/SWE-agent/mini-swe-agent), with no network in the task
+container. The official SWE-bench grader then runs each project's own tests on the patch.
+
+```bash
+cd benchmarks/swe && python3 -m venv .venv && .venv/bin/pip install "mini-swe-agent==2.4.6" "swebench==5.0.2"
+MODEL=qwen4-35b-a3b ./run_swe.sh       # ~45 min agent + ~2 min grading with 8 tasks at once
+```
+
+| Model | Resolved | Agent time |
+|---|---|---|
+| Qwen4-35B-A3B (thinking on) | **35 of 50 (70%)** | 43 min |

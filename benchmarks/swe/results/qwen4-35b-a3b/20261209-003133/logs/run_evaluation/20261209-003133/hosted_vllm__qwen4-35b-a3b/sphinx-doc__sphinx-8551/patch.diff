@@ -1,0 +1,42 @@
+diff --git a/sphinx/domains/python.py b/sphinx/domains/python.py
+index 79d7e4f46..0e496fcfb 100644
+--- a/sphinx/domains/python.py
++++ b/sphinx/domains/python.py
+@@ -1233,6 +1233,9 @@ class PythonDomain(Domain):
+             if mod.docname in docnames:
+                 self.modules[modname] = mod
+ 
++    def process_field_xref(self, pnode: pending_xref) -> None:
++        pnode.attributes.update(self.env.ref_context)
++
+     def find_obj(self, env: BuildEnvironment, modname: str, classname: str,
+                  name: str, type: str, searchmode: int = 0
+                  ) -> List[Tuple[str, ObjectEntry]]:
+diff --git a/sphinx/util/docfields.py b/sphinx/util/docfields.py
+index 404bb127f..ff9fc7f99 100644
+--- a/sphinx/util/docfields.py
++++ b/sphinx/util/docfields.py
+@@ -250,6 +250,7 @@ class DocFieldTransformer:
+     def transform(self, node: nodes.field_list) -> None:
+         """Transform a single field list *node*."""
+         typemap = self.typemap
++        env = self.directive.state.document.settings.env
+ 
+         entries = []        # type: List[Union[nodes.field, Tuple[Field, Any]]]
+         groupindices = {}   # type: Dict[str, int]
+@@ -295,6 +296,7 @@ class DocFieldTransformer:
+                         self.directive.domain,
+                         target,
+                         contnode=content[0],
++                        env=env,
+                     )
+                     if _is_single_paragraph(field_body):
+                         paragraph = cast(nodes.paragraph, field_body[0])
+@@ -360,7 +362,6 @@ class DocFieldTransformer:
+             else:
+                 fieldtype, items = entry
+                 fieldtypes = types.get(fieldtype.name, {})
+-                env = self.directive.state.document.settings.env
+                 new_list += fieldtype.make_field(fieldtypes, self.directive.domain,
+                                                  items, env=env)
+ 

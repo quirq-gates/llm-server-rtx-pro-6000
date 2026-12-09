@@ -1,0 +1,49 @@
+diff --git a/sphinx/ext/viewcode.py b/sphinx/ext/viewcode.py
+index a7d52a91c..25ece23e8 100755
+--- a/sphinx/ext/viewcode.py
++++ b/sphinx/ext/viewcode.py
+@@ -50,13 +50,27 @@ def _get_full_modname(app: Sphinx, modname: str, attribute: str) -> Optional[str
+         return None
+ 
+ 
++def _is_viewcode_supported(app: Sphinx) -> bool:
++    """Check if the current builder supports module source code pages.
++
++    ``singlehtml`` builder does not need them because it embeds all documents
++    in a single page.  And epub builders don't support this extension by
++    default; see :confval:`viewcode_enable_epub`.
++    """
++    if app.builder.name == "singlehtml":
++        return False
++
++    if app.builder.name.startswith("epub") and not app.config.viewcode_enable_epub:
++        return False
++
++    return True
++
++
+ def doctree_read(app: Sphinx, doctree: Node) -> None:
+     env = app.builder.env
+     if not hasattr(env, '_viewcode_modules'):
+         env._viewcode_modules = {}  # type: ignore
+-    if app.builder.name == "singlehtml":
+-        return
+-    if app.builder.name.startswith("epub") and not env.config.viewcode_enable_epub:
++    if not _is_viewcode_supported(app):
+         return
+ 
+     def has_tag(modname: str, fullname: str, docname: str, refname: str) -> bool:
+@@ -182,6 +196,13 @@ def collect_pages(app: Sphinx) -> Generator[Tuple[str, Dict[str, Any], str], Non
+     env = app.builder.env
+     if not hasattr(env, '_viewcode_modules'):
+         return
++    if not _is_viewcode_supported(app):
++        # The build environment might be shared with another builder (for example
++        # ``make html epub`` shares doctrees and the environment with the html
++        # builder).  In that case env._viewcode_modules is left over from the
++        # previous build; module source pages must not be generated for a builder
++        # which doesn't support them.
++        return
+     highlighter = app.builder.highlighter  # type: ignore
+     urito = app.builder.get_relative_uri
+ 

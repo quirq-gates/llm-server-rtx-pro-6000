@@ -1,0 +1,60 @@
+diff --git a/sphinx/util/docfields.py b/sphinx/util/docfields.py
+index 3a3367ebe..077136b52 100644
+--- a/sphinx/util/docfields.py
++++ b/sphinx/util/docfields.py
+@@ -9,7 +9,8 @@
+     :license: BSD, see LICENSE for details.
+ """
+ 
+-from typing import TYPE_CHECKING, Any, Dict, List, Tuple, Type, Union, cast
++from typing import (TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Type, Union,
++                    cast)
+ 
+ from docutils import nodes
+ from docutils.nodes import Node
+@@ -35,6 +36,27 @@ def _is_single_paragraph(node: nodes.field_body) -> bool:
+     return False
+ 
+ 
++def _split_fieldarg(fieldarg: str) -> Optional[Tuple[str, str]]:
++    """Split a field argument into a type part and a name part.
++
++    Whitespace which is nested in brackets is not treated as a separator; this
++    allows types which contain brackets and whitespace, for example
++    ``dict(str, str)``.  Returns None if the argument can't be split, then it
++    is handled as a plain name.
++    """
++    depth = 0
++    for index, char in enumerate(fieldarg):
++        if char in '([{':
++            depth += 1
++        elif char in ')]}':
++            depth = max(depth - 1, 0)
++        elif depth == 0 and char.isspace():
++            argname = fieldarg[index:].lstrip()
++            return (fieldarg[:index], argname) if argname else None
++
++    return None
++
++
+ class Field:
+     """A doc field that is never grouped.  It can have an argument or not, the
+     argument can be linked using a specified *rolename*.  Field should be used
+@@ -297,13 +319,10 @@ class DocFieldTransformer:
+ 
+             # also support syntax like ``:param type name:``
+             if typedesc.is_typed:
+-                try:
+-                    argtype, argname = fieldarg.split(None, 1)
+-                except ValueError:
+-                    pass
+-                else:
+-                    types.setdefault(typename, {})[argname] = \
+-                        [nodes.Text(argtype)]
++                split = _split_fieldarg(fieldarg)
++                if split is not None:
++                    argtype, argname = split
++                    types.setdefault(typename, {})[argname] = [nodes.Text(argtype)]
+                     fieldarg = argname
+ 
+             translatable_content = nodes.inline(field_body.rawsource,

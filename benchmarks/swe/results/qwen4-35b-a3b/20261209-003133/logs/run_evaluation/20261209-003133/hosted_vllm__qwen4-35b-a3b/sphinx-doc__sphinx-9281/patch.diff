@@ -1,0 +1,30 @@
+diff --git a/CHANGES b/CHANGES
+index 64410011e..7086ba013 100644
+--- a/CHANGES
++++ b/CHANGES
+@@ -59,6 +59,9 @@ Bugs fixed
+   :confval:`man_make_section_directory` is not correct
+ * #9224: ``:param:`` and ``:type:`` fields does not support a type containing
+   whitespace (ex. ``Dict[str, str]``)
++* autodoc: Enum values are rendered ugly; for example default values of
++  function arguments are shown as ``<MyEnum.ValueA: 1>`` instead of
++  ``MyEnum.ValueA``
+ 
+ Testing
+ --------
+diff --git a/sphinx/util/inspect.py b/sphinx/util/inspect.py
+index a415a7074..d4468c6b0 100644
+--- a/sphinx/util/inspect.py
++++ b/sphinx/util/inspect.py
+@@ -457,6 +457,11 @@ def object_description(object: Any) -> str:
+         else:
+             return "frozenset({%s})" % ", ".join(object_description(x)
+                                                  for x in sorted_values)
++    if isenumattribute(object):
++        # Enum members are rendered as ``Color.RED`` instead of the ugly
++        # ``<Color.RED: 1>`` form returned by ``repr()``.  This is mostly
++        # used for rendering default values of function signatures.
++        return "{}.{}".format(type(object).__name__, object.name)
+     try:
+         s = repr(object)
+     except Exception as exc:
