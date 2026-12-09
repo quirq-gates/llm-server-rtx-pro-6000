@@ -1,0 +1,252 @@
+{
+  "django__django-11880": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "django__django-11880",
+    "model_patch": "diff --git a/django/forms/fields.py b/django/forms/fields.py\nindex 03cd8af8d7..4cc3133ca0 100644\n--- a/django/forms/fields.py\n+++ b/django/forms/fields.py\n@@ -200,6 +200,7 @@ class Field:\n         memo[id(self)] = result\n         result.widget = copy.deepcopy(self.widget, memo)\n         result.validators = self.validators[:]\n+        result.error_messages = copy.deepcopy(self.error_messages, memo)\n         return result\n \n \n"
+  },
+  "django__django-11848": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "django__django-11848",
+    "model_patch": "diff --git a/django/utils/http.py b/django/utils/http.py\nindex 572cfb4347..455dad8cab 100755\n--- a/django/utils/http.py\n+++ b/django/utils/http.py\n@@ -176,10 +176,10 @@ def parse_http_date(date):\n     try:\n         year = int(m.group('year'))\n         if year < 100:\n-            if year < 70:\n-                year += 2000\n-            else:\n-                year += 1900\n+            year += 2000\n+            current_year = datetime.datetime.now().year\n+            if year > current_year + 50:\n+                year -= 100\n         month = MONTHS.index(m.group('mon').lower()) + 1\n         day = int(m.group('day'))\n         hour = int(m.group('hour'))\n"
+  },
+  "django__django-11999": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "django__django-11999",
+    "model_patch": ""
+  },
+  "django__django-11790": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "django__django-11790",
+    "model_patch": ""
+  },
+  "django__django-12050": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "django__django-12050",
+    "model_patch": ""
+  },
+  "django__django-11964": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "django__django-11964",
+    "model_patch": "diff --git a/django/db/models/enums.py b/django/db/models/enums.py\nindex bbe362a6ab..6842e5954b 100755\n--- a/django/db/models/enums.py\n+++ b/django/db/models/enums.py\n@@ -65,11 +65,15 @@ class Choices(enum.Enum, metaclass=ChoicesMeta):\n \n class IntegerChoices(int, Choices):\n     \"\"\"Class for creating enumerated integer choices.\"\"\"\n-    pass\n+    def __str__(self):\n+        return str(self.value)\n \n \n class TextChoices(str, Choices):\n     \"\"\"Class for creating enumerated string choices.\"\"\"\n \n+    def __str__(self):\n+        return str(self.value)\n+\n     def _generate_next_value_(name, start, count, last_values):\n         return name\n"
+  },
+  "django__django-11951": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "django__django-11951",
+    "model_patch": "diff --git a/django/db/models/query.py b/django/db/models/query.py\nindex 794e0faae7..92349cd0c5 100644\n--- a/django/db/models/query.py\n+++ b/django/db/models/query.py\n@@ -1209,7 +1209,8 @@ class QuerySet:\n         if ignore_conflicts and not connections[self.db].features.supports_ignore_conflicts:\n             raise NotSupportedError('This database backend does not support ignoring conflicts.')\n         ops = connections[self.db].ops\n-        batch_size = (batch_size or max(ops.bulk_batch_size(fields, objs), 1))\n+        max_batch_size = max(ops.bulk_batch_size(fields, objs), 1)\n+        batch_size = min(batch_size, max_batch_size) if batch_size else max_batch_size\n         inserted_rows = []\n         bulk_return = connections[self.db].features.can_return_rows_from_bulk_insert\n         for item in [objs[i:i + batch_size] for i in range(0, len(objs), batch_size)]:\n"
+  },
+  "django__django-12143": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "django__django-12143",
+    "model_patch": "diff --git a/django/contrib/admin/options.py b/django/contrib/admin/options.py\nindex 137e6faa0f..a100f1c499 100644\n--- a/django/contrib/admin/options.py\n+++ b/django/contrib/admin/options.py\n@@ -1631,7 +1631,7 @@ class ModelAdmin(BaseModelAdmin):\n \n     def _get_edited_object_pks(self, request, prefix):\n         \"\"\"Return POST data values of list_editable primary keys.\"\"\"\n-        pk_pattern = re.compile(r'{}-\\d+-{}$'.format(prefix, self.model._meta.pk.name))\n+        pk_pattern = re.compile(r'{}-\\d+-{}$'.format(re.escape(prefix), self.model._meta.pk.name))\n         return [value for key, value in request.POST.items() if pk_pattern.match(key)]\n \n     def _get_list_editable_queryset(self, request, prefix):\n"
+  },
+  "django__django-12209": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "django__django-12209",
+    "model_patch": "diff --git a/django/db/models/base.py b/django/db/models/base.py\nindex e3b14a41a0..007861a3fb 100644\n--- a/django/db/models/base.py\n+++ b/django/db/models/base.py\n@@ -850,7 +850,7 @@ class Model(metaclass=ModelBase):\n         # Skip an UPDATE when adding an instance and primary key has a default.\n         if (\n             not force_insert and\n-            self._state.adding and\n+            self._state.adding and not pk_set and\n             self._meta.pk.default and\n             self._meta.pk.default is not NOT_PROVIDED\n         ):\n"
+  },
+  "django__django-12155": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "django__django-12155",
+    "model_patch": "diff --git a/django/contrib/admindocs/utils.py b/django/contrib/admindocs/utils.py\nindex 4c0e7e2a56..aeec9fae5c 100644\n--- a/django/contrib/admindocs/utils.py\n+++ b/django/contrib/admindocs/utils.py\n@@ -34,7 +34,7 @@ def trim_docstring(docstring):\n         return ''\n     # Convert tabs to spaces and split into lines\n     lines = docstring.expandtabs().splitlines()\n-    indent = min(len(line) - len(line.lstrip()) for line in lines if line.lstrip())\n+    indent = min(len(line) - len(line.lstrip()) for line in lines[1:] if line.lstrip())\n     trimmed = [lines[0].lstrip()] + [line[indent:].rstrip() for line in lines[1:]]\n     return \"\\n\".join(trimmed).strip()\n \n"
+  },
+  "django__django-11815": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "django__django-11815",
+    "model_patch": ""
+  },
+  "django__django-11885": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "django__django-11885",
+    "model_patch": "diff --git a/django/db/models/deletion.py b/django/db/models/deletion.py\nindex ae82d26340..3752529571 100644\n--- a/django/db/models/deletion.py\n+++ b/django/db/models/deletion.py\n@@ -69,7 +69,7 @@ class Collector:\n         self.field_updates = {}  # {model: {(field, value): {instances}}}\n         # fast_deletes is a list of queryset-likes that can be deleted without\n         # fetching the objects into memory.\n-        self.fast_deletes = []\n+        self.fast_deletes = {}  # {model: [queryset-likes]}\n \n         # Tracks deletion-order dependency for databases without transactions\n         # or ability to defer constraint checks. Only concrete model classes\n@@ -191,7 +191,7 @@ class Collector:\n         If 'keep_parents' is True, data of parent model's will be not deleted.\n         \"\"\"\n         if self.can_fast_delete(objs):\n-            self.fast_deletes.append(objs)\n+            self.fast_deletes.setdefault(objs.model, []).append(objs)\n             return\n         new_objs = self.add(objs, source, nullable,\n                             reverse_dependency=reverse_dependency)\n@@ -225,7 +225,7 @@ class Collector:\n                 for batch in batches:\n                     sub_objs = self.related_objects(related, batch)\n                     if self.can_fast_delete(sub_objs, from_field=field):\n-                        self.fast_deletes.append(sub_objs)\n+                        self.fast_deletes.setdefault(sub_objs.model, []).append(sub_objs)\n                     else:\n                         related_model = related.related_model\n                         # Non-referenced fields can be deferred if no signal\n@@ -310,9 +310,13 @@ class Collector:\n                     )\n \n             # fast deletes\n-            for qs in self.fast_deletes:\n-                count = qs._raw_delete(using=self.using)\n-                deleted_counter[qs.model._meta.label] += count\n+            for model, qss in self.fast_deletes.items():\n+                if qss:\n+                    combined_qs = qss[0]\n+                    for qs in qss[1:]:\n+                        combined_qs |= qs\n+                    count = combined_qs._raw_delete(using=self.using)\n+                    deleted_counter[model._meta.label] += count\n \n             # update fields\n             for model, instances_for_fieldvalues in self.field_updates.items():\n"
+  },
+  "django__django-12039": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "django__django-12039",
+    "model_patch": ""
+  },
+  "django__django-12276": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "django__django-12276",
+    "model_patch": "diff --git a/django/forms/widgets.py b/django/forms/widgets.py\nindex 338d54d72f..37c3acbf87 100644\n--- a/django/forms/widgets.py\n+++ b/django/forms/widgets.py\n@@ -386,6 +386,9 @@ class FileInput(Input):\n \n     def value_omitted_from_data(self, data, files, name):\n         return name not in files\n+    def use_required_attribute(self, initial):\n+        return super().use_required_attribute(initial) and not initial\n+\n \n \n FILE_INPUT_CONTRADICTION = object()\n@@ -451,8 +454,6 @@ class ClearableFileInput(FileInput):\n             return False\n         return upload\n \n-    def use_required_attribute(self, initial):\n-        return super().use_required_attribute(initial) and not initial\n \n     def value_omitted_from_data(self, data, files, name):\n         return (\n"
+  },
+  "django__django-12308": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "django__django-12308",
+    "model_patch": "diff --git a/django/contrib/admin/utils.py b/django/contrib/admin/utils.py\nindex e4ddc8f017..9ef5004c43 100755\n--- a/django/contrib/admin/utils.py\n+++ b/django/contrib/admin/utils.py\n@@ -384,6 +384,8 @@ def display_for_field(value, field, empty_value_display):\n         return dict(field.flatchoices).get(value, empty_value_display)\n     # BooleanField needs special-case null-handling, so it comes before the\n     # general null test.\n+    elif isinstance(field, models.JSONField):\n+        return field.prepare_value(value)\n     elif isinstance(field, models.BooleanField):\n         return _boolean_icon(value)\n     elif value is None:\n"
+  },
+  "django__django-12193": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "django__django-12193",
+    "model_patch": "diff --git a/django/forms/widgets.py b/django/forms/widgets.py\nindex 6fe220bea7..ddd052be8d 100644\n--- a/django/forms/widgets.py\n+++ b/django/forms/widgets.py\n@@ -524,6 +524,8 @@ class CheckboxInput(Input):\n         if self.check_test(value):\n             if attrs is None:\n                 attrs = {}\n+            else:\n+                attrs = attrs.copy()\n             attrs['checked'] = True\n         return super().get_context(name, value, attrs)\n \n"
+  },
+  "django__django-12304": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "django__django-12304",
+    "model_patch": "diff --git a/django/db/models/enums.py b/django/db/models/enums.py\nindex f48143ddaf..85b0b5cf4b 100644\n--- a/django/db/models/enums.py\n+++ b/django/db/models/enums.py\n@@ -7,6 +7,7 @@ __all__ = ['Choices', 'IntegerChoices', 'TextChoices']\n \n class ChoicesMeta(enum.EnumMeta):\n     \"\"\"A metaclass for creating a enum choices.\"\"\"\n+    do_not_call_in_templates = True\n \n     def __new__(metacls, classname, bases, classdict):\n         labels = []\n"
+  },
+  "django__django-9296": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "django__django-9296",
+    "model_patch": "diff --git a/django/core/paginator.py b/django/core/paginator.py\nindex 1f92da5d4f..896535d89a 100644\n--- a/django/core/paginator.py\n+++ b/django/core/paginator.py\n@@ -106,6 +106,10 @@ class Paginator:\n         \"\"\"\n         return range(1, self.num_pages + 1)\n \n+    def __iter__(self):\n+        for page_num in self.page_range:\n+            yield self.page(page_num)\n+\n     def _check_object_list_is_ordered(self):\n         \"\"\"\n         Warn if self.object_list is unordered (typically a QuerySet).\n"
+  },
+  "django__django-12262": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "django__django-12262",
+    "model_patch": ""
+  },
+  "sphinx-doc__sphinx-10435": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "sphinx-doc__sphinx-10435",
+    "model_patch": "diff --git a/sphinx/writers/latex.py b/sphinx/writers/latex.py\nindex e0c7d56f8..e7d0804e4 100644\n--- a/sphinx/writers/latex.py\n+++ b/sphinx/writers/latex.py\n@@ -721,7 +721,7 @@ class LaTeXTranslator(SphinxTranslator):\n         pass\n \n     def visit_desc_inline(self, node: Element) -> None:\n-        self.body.append(r'\\sphinxcode{\\sphinxupquote{')\n+        self.body.append(r'\\sphinxcode{\\sphinxupquote{%')\n \n     def depart_desc_inline(self, node: Element) -> None:\n         self.body.append('}}')\n@@ -738,7 +738,7 @@ class LaTeXTranslator(SphinxTranslator):\n         self.literal_whitespace -= 1\n \n     def visit_desc_addname(self, node: Element) -> None:\n-        self.body.append(r'\\sphinxcode{\\sphinxupquote{')\n+        self.body.append(r'\\sphinxcode{\\sphinxupquote{%')\n         self.literal_whitespace += 1\n \n     def depart_desc_addname(self, node: Element) -> None:\n@@ -1701,7 +1701,7 @@ class LaTeXTranslator(SphinxTranslator):\n             return\n         lang = node.get(\"language\", None)\n         if 'code' not in node['classes'] or not lang:\n-            self.body.append(r'\\sphinxcode{\\sphinxupquote{')\n+            self.body.append(r'\\sphinxcode{\\sphinxupquote{%')\n             return\n \n         opts = self.config.highlight_options.get(lang, {})\n@@ -1710,7 +1710,7 @@ class LaTeXTranslator(SphinxTranslator):\n         # TODO: Use nowrap option once LaTeX formatter supports it\n         # https://github.com/pygments/pygments/pull/1343\n         hlcode = hlcode.replace(r'\\begin{Verbatim}[commandchars=\\\\\\{\\}]',\n-                                r'\\sphinxcode{\\sphinxupquote{')\n+                                r'\\sphinxcode{\\sphinxupquote{%')\n         # get consistent trailer\n         hlcode = hlcode.rstrip()[:-14]  # strip \\end{Verbatim}\n         self.body.append(hlcode)\n"
+  },
+  "sphinx-doc__sphinx-10323": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "sphinx-doc__sphinx-10323",
+    "model_patch": ""
+  },
+  "django__django-12708": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "django__django-12708",
+    "model_patch": "diff --git a/django/db/backends/base/schema.py b/django/db/backends/base/schema.py\nindex 61f88401ab..1f521cfc5c 100755\n--- a/django/db/backends/base/schema.py\n+++ b/django/db/backends/base/schema.py\n@@ -393,7 +393,7 @@ class BaseDatabaseSchemaEditor:\n         news = {tuple(fields) for fields in new_index_together}\n         # Deleted indexes\n         for fields in olds.difference(news):\n-            self._delete_composed_index(model, fields, {'index': True}, self.sql_delete_index)\n+            self._delete_composed_index(model, fields, {'index': True, 'unique': False}, self.sql_delete_index)\n         # Created indexes\n         for field_names in news.difference(olds):\n             fields = [model._meta.get_field(field) for field in field_names]\n"
+  },
+  "django__django-12325": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "django__django-12325",
+    "model_patch": "diff --git a/django/db/models/base.py b/django/db/models/base.py\nindex 8ea6c05ef9..868adfb135 100644\n--- a/django/db/models/base.py\n+++ b/django/db/models/base.py\n@@ -265,7 +265,7 @@ class ModelBase(type):\n                         new_class.add_to_class(attr_name, field)\n                 else:\n                     field = None\n-                new_class._meta.parents[base] = field\n+                if field.remote_field.parent_link: new_class._meta.parents[base] = field\n             else:\n                 base_parents = base._meta.parents.copy()\n \n"
+  },
+  "django__django-12273": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "django__django-12273",
+    "model_patch": ""
+  },
+  "sphinx-doc__sphinx-7590": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "sphinx-doc__sphinx-7590",
+    "model_patch": "diff --git a/sphinx/domains/cpp.py b/sphinx/domains/cpp.py\nindex fe52d881d..ba07e1c46 100644\n--- a/sphinx/domains/cpp.py\n+++ b/sphinx/domains/cpp.py\n@@ -4664,6 +4664,8 @@ class DefinitionParser(BaseParser):\n             if self.match(regex):\n                 while self.current_char in 'uUlLfF':\n                     self.pos += 1\n+                if self.match(identifier_re):\n+                    pass\n                 return ASTNumberLiteral(self.definition[pos:self.pos])\n \n         string = self._parse_string()\n"
+  },
+  "django__django-12406": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "django__django-12406",
+    "model_patch": "diff --git a/django/forms/widgets.py b/django/forms/widgets.py\nindex 40ac1d3162..6865bf0f02 100644\n--- a/django/forms/widgets.py\n+++ b/django/forms/widgets.py\n@@ -755,6 +755,17 @@ class SelectMultiple(Select):\n \n \n class RadioSelect(ChoiceWidget):\n+\n+    def get_context(self, name, value, attrs=None):\n+        self._current_value = value\n+        return super().get_context(name, value, attrs)\n+\n+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):\n+        if selected and value == '' and getattr(self, '_current_value', None) in (None, ''):\n+            selected = False\n+        return super().create_option(name, value, label, selected, index, subindex, attrs)\n+\n+\n     input_type = 'radio'\n     template_name = 'django/forms/widgets/radio.html'\n     option_template_name = 'django/forms/widgets/radio_option.html'\n"
+  },
+  "sphinx-doc__sphinx-10466": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "sphinx-doc__sphinx-10466",
+    "model_patch": "diff --git a/sphinx/builders/gettext.py b/sphinx/builders/gettext.py\nindex e8bc547b7..dec0c650d 100644\n--- a/sphinx/builders/gettext.py\n+++ b/sphinx/builders/gettext.py\n@@ -57,9 +57,32 @@ class Catalog:\n \n     def __iter__(self) -> Generator[Message, None, None]:\n         for message in self.messages:\n-            positions = [(source, line) for source, line, uuid in self.metadata[message]]\n-            uuids = [uuid for source, line, uuid in self.metadata[message]]\n-            yield Message(message, positions, uuids)\n+            seen_locations = set()\n+            unique_positions = []\n+            unique_uuids = []\n+            for source, line, uuid in self.metadata[message]:\n+                if (source, line) not in seen_locations:\n+                    seen_locations.add((source, line))\n+                    unique_positions.append((source, line))\n+                    unique_uuids.append(uuid)\n+            yield Message(message, unique_positions, unique_uuids)\n+            for source, line, uuid in self.metadata[message]:\n+                if (source, line) not in seen_locations:\n+                    seen_locations.add((source, line))\n+                    unique_positions.append((source, line))\n+                    unique_uuids.append(uuid)\n+            yield Message(message, unique_positions, unique_uuids)\n+            for source, line, uuid in self.metadata[message]:\n+                if (source, line) not in seen_locations:\n+                    seen_locations.add((source, line))\n+                    unique_positions.append((source, line))\n+                    unique_uuids.append(uuid)\n+            yield Message(message, unique_positions, unique_uuids)\n+                if (source, line) not in seen_locations:\n+                    seen_locations.add((source, line))\n+                    unique_positions.append((source, line))\n+                    unique_uuids.append(uuid)\n+            yield Message(message, unique_positions, unique_uuids)\n \n \n class MsgOrigin:\n"
+  },
+  "django__django-12713": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "django__django-12713",
+    "model_patch": "diff --git a/django/contrib/admin/options.py b/django/contrib/admin/options.py\nindex 69a5fbf389..21aa54646f 100644\n--- a/django/contrib/admin/options.py\n+++ b/django/contrib/admin/options.py\n@@ -250,11 +250,11 @@ class BaseModelAdmin(metaclass=forms.MediaDefiningClass):\n         db = kwargs.get('using')\n \n         autocomplete_fields = self.get_autocomplete_fields(request)\n-        if db_field.name in autocomplete_fields:\n+        if \"widget\" not in kwargs and db_field.name in autocomplete_fields:\n             kwargs['widget'] = AutocompleteSelectMultiple(db_field.remote_field, self.admin_site, using=db)\n-        elif db_field.name in self.raw_id_fields:\n+        elif \"widget\" not in kwargs and db_field.name in self.raw_id_fields:\n             kwargs['widget'] = widgets.ManyToManyRawIdWidget(db_field.remote_field, self.admin_site, using=db)\n-        elif db_field.name in [*self.filter_vertical, *self.filter_horizontal]:\n+        elif \"widget\" not in kwargs and db_field.name in [*self.filter_vertical, *self.filter_horizontal]:\n             kwargs['widget'] = widgets.FilteredSelectMultiple(\n                 db_field.verbose_name,\n                 db_field.name in self.filter_vertical\n"
+  },
+  "sphinx-doc__sphinx-7985": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "sphinx-doc__sphinx-7985",
+    "model_patch": "diff --git a/sphinx/builders/linkcheck.py b/sphinx/builders/linkcheck.py\nindex dd5317087..6b6ee35b1 100644\n--- a/sphinx/builders/linkcheck.py\n+++ b/sphinx/builders/linkcheck.py\n@@ -208,12 +208,19 @@ class CheckExternalLinksBuilder(Builder):\n                 else:\n                     return 'redirected', new_url, 0\n \n-        def check() -> Tuple[str, str, int]:\n+        def check(docname: str) -> Tuple[str, str, int]:\n             # check for various conditions without bothering the network\n             if len(uri) == 0 or uri.startswith(('#', 'mailto:', 'ftp:')):\n                 return 'unchecked', '', 0\n             elif not uri.startswith(('http:', 'https:')):\n-                return 'local', '', 0\n+                # Check if it's a local file\n+                filename = self.env.doc2path(docname, None)\n+                docdir = path.dirname(filename)\n+                target_path = path.normpath(path.join(docdir, uri))\n+                if path.exists(target_path):\n+                    return 'working', '', 0\n+                else:\n+                    return 'broken', 'File not found', 0\n             elif uri in self.good:\n                 return 'working', 'old', 0\n             elif uri in self.broken:\n@@ -243,7 +250,7 @@ class CheckExternalLinksBuilder(Builder):\n             uri, docname, lineno = self.wqueue.get()\n             if uri is None:\n                 break\n-            status, info, code = check()\n+            status, info, code = check(docname)\n             self.rqueue.put((uri, docname, lineno, status, info, code))\n \n     def process_result(self, result: Tuple[str, str, int, str, str, int]) -> None:\n"
+  },
+  "django__django-12774": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "django__django-12774",
+    "model_patch": ""
+  },
+  "sphinx-doc__sphinx-7748": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "sphinx-doc__sphinx-7748",
+    "model_patch": "diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py\nindex f8e4be999..d89709f81 100644\n--- a/sphinx/ext/autodoc/__init__.py\n+++ b/sphinx/ext/autodoc/__init__.py\n@@ -1037,14 +1037,14 @@ class DocstringSignatureMixin:\n     feature of reading the signature from the docstring.\n     \"\"\"\n \n-    def _find_signature(self, encoding: str = None) -> Tuple[str, str]:\n+    def _find_signature(self, encoding: str = None) -> List[Tuple[str, str]]:\n         if encoding is not None:\n             warnings.warn(\"The 'encoding' argument to autodoc.%s._find_signature() is \"\n                           \"deprecated.\" % self.__class__.__name__,\n                           RemovedInSphinx40Warning, stacklevel=2)\n         docstrings = self.get_doc()\n         self._new_docstrings = docstrings[:]\n-        result = None\n+        results = []\n         for i, doclines in enumerate(docstrings):\n             # no lines in docstring, no match\n             if not doclines:\n@@ -1064,13 +1064,11 @@ class DocstringSignatureMixin:\n                 continue\n             # re-prepare docstring to ignore more leading indentation\n             tab_width = self.directive.state.document.settings.tab_width  # type: ignore\n-            self._new_docstrings[i] = prepare_docstring('\\n'.join(doclines[1:]),\n+            self._new_docstrings[i] = prepare_docstring('\n+'.join(doclines[1:]), \n                                                         tabsize=tab_width)\n-            result = args, retann\n-            # don't look any further\n-            break\n-        return result\n-\n+            results.append((args, retann))\n+        return results\n     def get_doc(self, encoding: str = None, ignore: int = None) -> List[List[str]]:\n         if encoding is not None:\n             warnings.warn(\"The 'encoding' argument to autodoc.%s.get_doc() is deprecated.\"\n@@ -1085,12 +1083,19 @@ class DocstringSignatureMixin:\n         if self.args is None and self.env.config.autodoc_docstring_signature:  # type: ignore\n             # only act if a signature is not explicitly given already, and if\n             # the feature is enabled\n-            result = self._find_signature()\n-            if result is not None:\n-                self.args, self.retann = result\n+            results = self._find_signature()\n+            if results:\n+                if len(results) > 1:\n+                    sig_lines = []\n+                    for args, retann in results:\n+                        line = f\"({args})\"\n+                        if retann:\n+                            line += f\" -> {retann}\"\n+                        sig_lines.append(line)\n+                    return \"\n+\".join(sig_lines)\n+                self.args, self.retann = results[0]\n         return super().format_signature(**kwargs)  # type: ignore\n-\n-\n class DocstringStripSignatureMixin(DocstringSignatureMixin):\n     \"\"\"\n     Mixin for AttributeDocumenter to provide the\n"
+  },
+  "sphinx-doc__sphinx-8035": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "sphinx-doc__sphinx-8035",
+    "model_patch": "diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py\nindex 8c3509c3b..5045d0274 100644\n--- a/sphinx/ext/autodoc/__init__.py\n+++ b/sphinx/ext/autodoc/__init__.py\n@@ -649,14 +649,14 @@ class Documenter:\n             elif (namespace, membername) in attr_docs:\n                 if want_all and isprivate:\n                     # ignore members whose name starts with _ by default\n-                    keep = self.options.private_members\n+                    keep = (self.options.private_members is ALL or membername in self.options.private_members)\n                 else:\n                     # keep documented attributes\n                     keep = True\n                 isattr = True\n             elif want_all and isprivate:\n                 # ignore members whose name starts with _ by default\n-                keep = self.options.private_members and \\\n+                keep = (self.options.private_members is ALL or membername in self.options.private_members) and \\\n                     (has_doc or self.options.undoc_members)\n             else:\n                 if self.options.members is ALL and is_filtered_inherited_member(membername):\n@@ -859,7 +859,7 @@ class ModuleDocumenter(Documenter):\n         'show-inheritance': bool_option, 'synopsis': identity,\n         'platform': identity, 'deprecated': bool_option,\n         'member-order': member_order_option, 'exclude-members': members_set_option,\n-        'private-members': bool_option, 'special-members': members_option,\n+        'private-members': members_set_option, 'special-members': members_option,\n         'imported-members': bool_option, 'ignore-module-all': bool_option\n     }  # type: Dict[str, Callable]\n \n@@ -1279,7 +1279,7 @@ class ClassDocumenter(DocstringSignatureMixin, ModuleLevelDocumenter):  # type:\n         'noindex': bool_option, 'inherited-members': inherited_members_option,\n         'show-inheritance': bool_option, 'member-order': member_order_option,\n         'exclude-members': members_set_option,\n-        'private-members': bool_option, 'special-members': members_option,\n+        'private-members': members_set_option, 'special-members': members_option,\n     }  # type: Dict[str, Callable]\n \n     _signature_class = None  # type: Any\n"
+  },
+  "sphinx-doc__sphinx-8265": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "sphinx-doc__sphinx-8265",
+    "model_patch": ""
+  },
+  "sphinx-doc__sphinx-8475": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "sphinx-doc__sphinx-8475",
+    "model_patch": "diff --git a/sphinx/builders/linkcheck.py b/sphinx/builders/linkcheck.py\nindex 1dc0337c3..4104fe658 100644\n--- a/sphinx/builders/linkcheck.py\n+++ b/sphinx/builders/linkcheck.py\n@@ -20,7 +20,7 @@ from urllib.parse import unquote, urlparse\n \n from docutils import nodes\n from docutils.nodes import Node\n-from requests.exceptions import HTTPError\n+from requests.exceptions import HTTPError, TooManyRedirects\n \n from sphinx.application import Sphinx\n from sphinx.builders import Builder\n@@ -172,7 +172,7 @@ class CheckExternalLinksBuilder(Builder):\n                                                  config=self.app.config, auth=auth_info,\n                                                  **kwargs)\n                         response.raise_for_status()\n-                    except HTTPError:\n+                    except (HTTPError, TooManyRedirects):\n                         # retry with GET request if that fails, some servers\n                         # don't like HEAD requests.\n                         response = requests.get(req_url, stream=True, config=self.app.config,\n"
+  },
+  "sphinx-doc__sphinx-8269": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "sphinx-doc__sphinx-8269",
+    "model_patch": "diff --git a/sphinx/builders/linkcheck.py b/sphinx/builders/linkcheck.py\nindex 9b54afc7c..ca9c8a29d 100644\n--- a/sphinx/builders/linkcheck.py\n+++ b/sphinx/builders/linkcheck.py\n@@ -166,8 +166,8 @@ class CheckExternalLinksBuilder(Builder):\n                     # Read the whole document and see if #anchor exists\n                     response = requests.get(req_url, stream=True, config=self.app.config,\n                                             auth=auth_info, **kwargs)\n+                    response.raise_for_status()\n                     found = check_anchor(response, unquote(anchor))\n-\n                     if not found:\n                         raise Exception(__(\"Anchor '%s' not found\") % anchor)\n                 else:\n"
+  },
+  "sphinx-doc__sphinx-7757": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "sphinx-doc__sphinx-7757",
+    "model_patch": ""
+  },
+  "sphinx-doc__sphinx-8551": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "sphinx-doc__sphinx-8551",
+    "model_patch": ""
+  },
+  "sphinx-doc__sphinx-8056": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "sphinx-doc__sphinx-8056",
+    "model_patch": "diff --git a/sphinx/ext/napoleon/docstring.py b/sphinx/ext/napoleon/docstring.py\nindex b3daa06f1..0a556c595 100644\n--- a/sphinx/ext/napoleon/docstring.py\n+++ b/sphinx/ext/napoleon/docstring.py\n@@ -409,14 +409,14 @@ class GoogleDocstring:\n         separator = ' -- ' if has_desc else ''\n         if _name:\n             if _type:\n-                if '`' in _type:\n+                if '`' in _type or '*' in _type:\n                     field = '**%s** (%s)%s' % (_name, _type, separator)\n                 else:\n                     field = '**%s** (*%s*)%s' % (_name, _type, separator)\n             else:\n                 field = '**%s**%s' % (_name, separator)\n         elif _type:\n-            if '`' in _type:\n+            if '`' in _type or '*' in _type:\n                 field = '%s%s' % (_type, separator)\n             else:\n                 field = '*%s*%s' % (_type, separator)\n"
+  },
+  "sphinx-doc__sphinx-9229": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "sphinx-doc__sphinx-9229",
+    "model_patch": "diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py\nindex 1f4c98284..bfd093a50 100644\n--- a/sphinx/ext/autodoc/__init__.py\n+++ b/sphinx/ext/autodoc/__init__.py\n@@ -1674,9 +1674,6 @@ class ClassDocumenter(DocstringSignatureMixin, ModuleLevelDocumenter):  # type:\n             return False, [m for m in members.values() if m.class_ == self.object]\n \n     def get_doc(self, ignore: int = None) -> Optional[List[List[str]]]:\n-        if self.doc_as_attr:\n-            # Don't show the docstring of the class when it is an alias.\n-            return None\n \n         lines = getattr(self, '_new_docstrings', None)\n         if lines is not None:\n"
+  },
+  "sphinx-doc__sphinx-8721": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "sphinx-doc__sphinx-8721",
+    "model_patch": "diff --git a/sphinx/ext/viewcode.py b/sphinx/ext/viewcode.py\nindex a7d52a91c..09846268c 100755\n--- a/sphinx/ext/viewcode.py\n+++ b/sphinx/ext/viewcode.py\n@@ -26,6 +26,7 @@ from sphinx.pycode import ModuleAnalyzer\n from sphinx.util import get_full_modname, logging, status_iterator\n from sphinx.util.nodes import make_refnode\n \n+\n logger = logging.getLogger(__name__)\n \n \n@@ -130,51 +131,9 @@ def env_merge_info(app: Sphinx, env: BuildEnvironment, docnames: Iterable[str],\n     # create a _viewcode_modules dict on the main environment\n     if not hasattr(env, '_viewcode_modules'):\n         env._viewcode_modules = {}  # type: ignore\n-    # now merge in the information from the subprocess\n-    env._viewcode_modules.update(other._viewcode_modules)  # type: ignore\n-\n-\n-def missing_reference(app: Sphinx, env: BuildEnvironment, node: Element, contnode: Node\n-                      ) -> Optional[Node]:\n-    # resolve our \"viewcode\" reference nodes -- they need special treatment\n-    if node['reftype'] == 'viewcode':\n-        return make_refnode(app.builder, node['refdoc'], node['reftarget'],\n-                            node['refid'], contnode)\n-\n-    return None\n-\n-\n-def get_module_filename(app: Sphinx, modname: str) -> Optional[str]:\n-    \"\"\"Get module filename for *modname*.\"\"\"\n-    source_info = app.emit_firstresult('viewcode-find-source', modname)\n-    if source_info:\n-        return None\n-    else:\n-        try:\n-            filename, source = ModuleAnalyzer.get_module_source(modname)\n-            return filename\n-        except Exception:\n-            return None\n-\n-\n-def should_generate_module_page(app: Sphinx, modname: str) -> bool:\n-    \"\"\"Check generation of module page is needed.\"\"\"\n-    module_filename = get_module_filename(app, modname)\n-    if module_filename is None:\n-        # Always (re-)generate module page when module filename is not found.\n-        return True\n-\n-    builder = cast(StandaloneHTMLBuilder, app.builder)\n-    basename = modname.replace('.', '/') + builder.out_suffix\n-    page_filename = path.join(app.outdir, '_modules/', basename)\n-\n-    try:\n-        if path.getmtime(module_filename) <= path.getmtime(page_filename):\n-            # generation is not needed if the HTML page is newer than module file.\n-            return False\n-    except IOError:\n-        pass\n-\n+    # now merge in th\n+def should_generate_module_page(app: Sphinx, page_filename: str):\n+    # generation is not needed if the HTML page is newer than module file.\n     return True\n \n \n@@ -182,6 +141,8 @@ def collect_pages(app: Sphinx) -> Generator[Tuple[str, Dict[str, Any], str], Non\n     env = app.builder.env\n     if not hasattr(env, '_viewcode_modules'):\n         return\n+    if app.builder.name.startswith(\"epub\") and not env.config.viewcode_enable_epub:\n+        return\n     highlighter = app.builder.highlighter  # type: ignore\n     urito = app.builder.get_relative_uri\n \n@@ -212,8 +173,7 @@ def collect_pages(app: Sphinx) -> Generator[Tuple[str, Dict[str, Any], str], Non\n         before, after = lines[0].split('<pre>')\n         lines[0:1] = [before + '<pre>', after]\n         # nothing to do for the last line; it always starts with </pre> anyway\n-        # now that we have code lines (starting at index 1), insert anchors for\n-        # the collected tags (HACK: this only works if the tag boundaries are\n+        # now is to insert anchors for the collected tags (HACK: this only works if the tag boundaries are\n         # properly nested!)\n         maxindex = len(lines) - 1\n         for name, docname in used.items():\n@@ -230,18 +190,18 @@ def collect_pages(app: Sphinx) -> Generator[Tuple[str, Dict[str, Any], str], Non\n         while '.' in parent:\n             parent = parent.rsplit('.', 1)[0]\n             if parent in modnames:\n-                parents.append({\n-                    'link': urito(pagename,\n+                parents.append({'link': urito(pagename,\n                                   posixpath.join(OUTPUT_DIRNAME, parent.replace('.', '/'))),\n                     'title': parent})\n-        parents.append({'link': urito(pagename, posixpath.join(OUTPUT_DIRNAME, 'index')),\n+        parents.append({'link': urito(pagename,\n+                                      posixpath.join(OUTPUT_DIRNAME, 'index')),\n                         'title': _('Module code')})\n         parents.reverse()\n         # putting it all together\n         context = {\n             'parents': parents,\n             'title': modname,\n-            'body': (_('<h1>Source code for %s</h1>') % modname +\n+            'body': (_('<h1 class=\"module\">Source code for %s</h1>') % modname +\n                      '\\n'.join(lines)),\n         }\n         yield (pagename, context, 'page.html')\n@@ -269,7 +229,7 @@ def collect_pages(app: Sphinx) -> Generator[Tuple[str, Dict[str, Any], str], Non\n     html.append('</ul>' * (len(stack) - 1))\n     context = {\n         'title': _('Overview: module code'),\n-        'body': (_('<h1>All modules for which code is available</h1>') +\n+        'body': (_('<h1 class=\"module\">All modules for which code is available</h1>') +\n                  ''.join(html)),\n     }\n \n@@ -293,3 +253,6 @@ def setup(app: Sphinx) -> Dict[str, Any]:\n         'env_version': 1,\n         'parallel_read_safe': True\n     }\n+\n+def missing_reference(app, env, *args, **kwargs):\n+    return None\n"
+  },
+  "sphinx-doc__sphinx-9367": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "sphinx-doc__sphinx-9367",
+    "model_patch": "diff --git a/sphinx/pycode/ast.py b/sphinx/pycode/ast.py\nindex f541ec0a9..5b0167ef0 100644\n--- a/sphinx/pycode/ast.py\n+++ b/sphinx/pycode/ast.py\n@@ -214,7 +214,7 @@ class _UnparseVisitor(ast.NodeVisitor):\n \n     def visit_Tuple(self, node: ast.Tuple) -> str:\n         if node.elts:\n-            return \"(\" + \", \".join(self.visit(e) for e in node.elts) + \")\"\n+            return \"(\" + \", \".join(self.visit(e) for e in node.elts) + (\",\" if len(node.elts) == 1 else \"\") + \")\"\n         else:\n             return \"()\"\n \n"
+  },
+  "sphinx-doc__sphinx-9320": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "sphinx-doc__sphinx-9320",
+    "model_patch": "diff --git a/sphinx/cmd/quickstart.py b/sphinx/cmd/quickstart.py\nindex a40a21073..08ebe7cbb 100644\n--- a/sphinx/cmd/quickstart.py\n+++ b/sphinx/cmd/quickstart.py\n@@ -87,8 +87,9 @@ def term_input(prompt: str) -> str:\n class ValidationError(Exception):\n     \"\"\"Raised for validation errors.\"\"\"\n \n-\n def is_path(x: str) -> str:\n+    if not x:\n+        return x\n     x = path.expanduser(x)\n     if not path.isdir(x):\n         raise ValidationError(__(\"Please enter a valid path name.\"))\n"
+  },
+  "sphinx-doc__sphinx-9281": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "sphinx-doc__sphinx-9281",
+    "model_patch": "diff --git a/sphinx/util/inspect.py b/sphinx/util/inspect.py\nindex a415a7074..515ffbd67 100644\n--- a/sphinx/util/inspect.py\n+++ b/sphinx/util/inspect.py\n@@ -432,6 +432,8 @@ def safe_getattr(obj: Any, name: str, *defargs: Any) -> Any:\n \n def object_description(object: Any) -> str:\n     \"\"\"A repr() implementation that returns text safe to use in reST context.\"\"\"\n+    if isinstance(object, enum.Enum):\n+        return f\"{object.__class__.__name__}.{object.name}\"\n     if isinstance(object, dict):\n         try:\n             sorted_keys = sorted(object)\n"
+  },
+  "sphinx-doc__sphinx-8548": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "sphinx-doc__sphinx-8548",
+    "model_patch": "diff --git a/sphinx/ext/autodoc/importer.py b/sphinx/ext/autodoc/importer.py\nindex d6e73d36a..ad7b3c903 100644\n--- a/sphinx/ext/autodoc/importer.py\n+++ b/sphinx/ext/autodoc/importer.py\n@@ -309,11 +309,11 @@ def get_class_members(subject: Any, objpath: List[str], attrgetter: Callable,\n \n     if analyzer:\n         # append instance attributes (cf. self.attr1) if analyzer knows\n-        namespace = '.'.join(objpath)\n+        namespace = \".\".join(objpath)\n+        mro_namespaces = {f\"{cls.__module__}.{cls.__name__}\" for cls in getmro(subject)}\n         for (ns, name), docstring in analyzer.attr_docs.items():\n-            if namespace == ns and name not in members:\n-                members[name] = ClassAttribute(subject, name, INSTANCEATTR,\n-                                               '\\n'.join(docstring))\n+            if name not in members and (ns == namespace or ns in mro_namespaces):\n+                members[name] = ClassAttribute(subject, name, INSTANCEATTR, \"\\n\".join(docstring))\n \n     return members\n \n"
+  },
+  "sphinx-doc__sphinx-9698": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "sphinx-doc__sphinx-9698",
+    "model_patch": ""
+  },
+  "sphinx-doc__sphinx-9461": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "sphinx-doc__sphinx-9461",
+    "model_patch": "diff --git a/sphinx/ext/autodoc/importer.py b/sphinx/ext/autodoc/importer.py\nindex 1a8ea0973..7eae9e5e3 100644\n--- a/sphinx/ext/autodoc/importer.py\n+++ b/sphinx/ext/autodoc/importer.py\n@@ -281,7 +281,7 @@ def get_class_members(subject: Any, objpath: List[str], attrgetter: Callable\n             unmangled = unmangle(subject, name)\n             if unmangled and unmangled not in members:\n                 if name in obj_dict:\n-                    members[unmangled] = ObjectMember(unmangled, value, class_=subject)\n+                    value = obj_dict[name]; members[unmangled] = ObjectMember(unmangled, value, class_=subject)\n                 else:\n                     members[unmangled] = ObjectMember(unmangled, value)\n         except AttributeError:\n"
+  },
+  "sphinx-doc__sphinx-8638": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "sphinx-doc__sphinx-8638",
+    "model_patch": ""
+  },
+  "sphinx-doc__sphinx-9230": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "sphinx-doc__sphinx-9230",
+    "model_patch": "diff --git a/sphinx/ext/autodoc/typehints.py b/sphinx/ext/autodoc/typehints.py\nindex af4b47bb0..c2ba39441 100644\n--- a/sphinx/ext/autodoc/typehints.py\n+++ b/sphinx/ext/autodoc/typehints.py\n@@ -86,18 +86,17 @@ def modify_field_list(node: nodes.field_list, annotations: Dict[str, str]) -> No\n     for field in fields:\n         field_name = field[0].astext()\n         parts = re.split(' +', field_name)\n-        if parts[0] == 'param':\n             if len(parts) == 2:\n                 # :param xxx:\n-                arg = arguments.setdefault(parts[1], {})\n+                name = parts[1].rstrip(':')\n+                arg = arguments.setdefault(name, {})\n                 arg['param'] = True\n             elif len(parts) > 2:\n                 # :param xxx yyy:\n-                name = ' '.join(parts[2:])\n+                name = parts[-1].rstrip(':')\n                 arg = arguments.setdefault(name, {})\n                 arg['param'] = True\n                 arg['type'] = True\n-        elif parts[0] == 'type':\n             name = ' '.join(parts[1:])\n             arg = arguments.setdefault(name, {})\n             arg['type'] = True\n"
+  },
+  "sphinx-doc__sphinx-11510": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "sphinx-doc__sphinx-11510",
+    "model_patch": ""
+  },
+  "sphinx-doc__sphinx-10673": {
+    "model_name_or_path": "hosted_vllm/gemma-4-26b-a4b",
+    "instance_id": "sphinx-doc__sphinx-10673",
+    "model_patch": ""
+  }
+}
