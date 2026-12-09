@@ -208,6 +208,15 @@ cd benchmarks/swe && python3 -m venv .venv && .venv/bin/pip install "mini-swe-ag
 MODEL=qwen4-35b-a3b ./run_swe.sh       # ~45 min agent + ~2 min grading with 8 tasks at once
 ```
 
-| Model | Resolved | Agent time |
+| Model (text mode) | Resolved | Agent time |
 |---|---|---|
 | Qwen4-35B-A3B (thinking on) | **35 of 50 (70%)** | 43 min |
+| Qwen3.5-9B | 17 of 50 | 35 min |
+| Gemma-4-26B-A4B | 17 of 50 | 63 min |
+| Qwen3.6-35B-A3B-FP8 | 14 of 50 | 12 min |
+| gpt-oss-120b (reasoning medium) | 12 of 50 | 39 min |
+| gpt-oss-20b (reasoning medium) | 1 of 50 | 1 min |
+
+Most of the gap below Qwen4 is the text-mode reply format, not coding: see the
+[runs table](benchmarks/swe/README.md#runs-so-far) for what each model's failures were, and why
+gpt-oss fails in both text and tool-calling mode.

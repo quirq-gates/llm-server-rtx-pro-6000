@@ -108,11 +108,32 @@ The first run pulls the 50 task images. The grader runs right after the agent an
 
 Each folder has its own `README.md` with the score, a row per task and links to every file.
 
-| Model | Run | Resolved | Agent time | Notes |
-|---|---|---|---|---|
-| Qwen4-35B-A3B | [20261209-003133](results/qwen4-35b-a3b/20261209-003133/) | **35 of 50 (70%)** | 43 min | thinking on (`extra_body` `{}`); 10 patches failed the tests, 5 tasks ended after 3 badly formatted replies in a row |
-| Qwen4-35B-A3B | [20261208-235538-invalid-network](results/qwen4-35b-a3b/20261208-235538-invalid-network/) | *invalid* (48 of 50) | 29 min | **the task containers had internet access**: in 33 tasks the model reached the network, mostly to download the real fix from GitHub or a newer release. Kept as evidence; every run since blocks the network |
-| Qwen4-35B-A3B | [20261208-234928-smoke](results/qwen4-35b-a3b/20261208-234928-smoke/), [20261209-002751-smoke-nonet](results/qwen4-35b-a3b/20261209-002751-smoke-nonet/) | 1 of 1, 1 of 2 | | smoke tests of the pipeline, before and after blocking the network |
+| Model | Run | Mode | Resolved | Agent time | What the failures were |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B | [20261209-003133](results/qwen4-35b-a3b/20261209-003133/) | text | **35 of 50 (70%)** | 43 min | 10 patches failed the tests; 5 tasks ended after 3 badly formatted replies in a row |
+| Qwen3.5-9B | [20261209-123935](results/qwen3.5-9b/20261209-123935/) | text | **17 of 50 (34%)** | 35 min | mostly real misses: 26 patches failed the tests, 6 did not apply, 1 no patch |
+| Gemma-4-26B-A4B | [20261209-113113](results/gemma-4-26b-a4b/20261209-113113/) | text | **17 of 50 (34%)** | 63 min | 17 patches failed the tests; 16 tasks ended without a patch, 13 of them on format |
+| Qwen3.6-35B-A3B-FP8 | [20261209-111450](results/qwen3.6-35b-a3b-fp8/20261209-111450/) | text | **14 of 50 (28%)** | 12 min | 29 tasks ended without a patch, all on format: it often writes ` ```bash ` instead of ` ```mswea_bash_command ` |
+| gpt-oss-120b | [20261209-102656](results/gpt-oss-120b/20261209-102656/) | text | **12 of 50 (24%)** | 39 min | 30 without a patch, 27 of them on format: several commands per reply, literal `\n` instead of line breaks |
+| gpt-oss-20b | [20261209-110852](results/gpt-oss-20b/20261209-110852/) | text | **1 of 50 (2%)** | 1 min | 49 without a patch: it answers with its trained tool call (`{"cmd":["bash","-lc",...]}`), which the server puts in the reasoning field, so the reply is empty |
+
+**Most of the spread is format, not coding.** In text mode a task ends after 3 rejected replies in
+a row, so a model that does not copy the ` ```mswea_bash_command ` block exactly loses tasks it
+never really attempted. Qwen3.5-9B is the one model whose failures are almost all real attempts.
+
+**Tool-calling mode for gpt-oss** (`MODE=tools`, a `bash` tool through the API, servers in
+[`servers/`](servers/)) failed its 2-task smoke test on both models
+([120b](results/gpt-oss-120b/20261209-133247-smoke-tools/), [20b](results/gpt-oss-20b/20261209-133639-smoke-tools/)):
+the tool calls work for exploring, but to edit code gpt-oss calls `apply_patch <<'PATCH' *** Begin Patch …`,
+the edit tool it was trained with, which does not exist in the container, and its arguments often
+end in `"]}` (its trained `{"cmd": [...]}` shape), which is invalid JSON for the `bash` tool.
+
+Earlier runs kept as evidence:
+
+| Model | Run | Result | Why it does not count |
+|---|---|---|---|
+| Qwen4-35B-A3B | [20261208-235538-invalid-network](results/qwen4-35b-a3b/20261208-235538-invalid-network/) | 48 of 50 | **the task containers had internet access**: in 33 tasks the model reached the network, often to download the real fix |
+| Qwen4-35B-A3B | [20261208-234928-smoke](results/qwen4-35b-a3b/20261208-234928-smoke/), [20261209-002751-smoke-nonet](results/qwen4-35b-a3b/20261209-002751-smoke-nonet/) | 1 of 1, 1 of 2 | pipeline smoke tests, before and after blocking the network |
 
 A run counts only if its `meta.json` has `"container_network": "none"` and it covers all 50 tasks.
 
