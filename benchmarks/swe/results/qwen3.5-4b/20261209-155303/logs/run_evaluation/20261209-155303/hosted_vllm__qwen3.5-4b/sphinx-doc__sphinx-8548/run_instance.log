@@ -1,0 +1,171 @@
+2026-12-09 16:24:12,432 - INFO - Creating container for sphinx-doc__sphinx-8548...
+2026-12-09 16:24:12,457 - INFO - Container for sphinx-doc__sphinx-8548 created: 94ee6a4bb7c3c74a33a510928200e0a527e6436376b4229303f12500e3371ffe
+2026-12-09 16:24:12,760 - INFO - Container for sphinx-doc__sphinx-8548 started: 94ee6a4bb7c3c74a33a510928200e0a527e6436376b4229303f12500e3371ffe
+2026-12-09 16:24:12,761 - INFO - Intermediate patch for sphinx-doc__sphinx-8548 written to logs/run_evaluation/20261209-155303/hosted_vllm__qwen3.5-4b/sphinx-doc__sphinx-8548/patch.diff, now applying to container...
+2026-12-09 16:24:12,828 - INFO - >>>>> Applied Patch:
+Checking patch sphinx/ext/autodoc/__init__.py...
+Applied patch sphinx/ext/autodoc/__init__.py cleanly.
+
+2026-12-09 16:24:12,967 - INFO - Git diff before:
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index ddfd2b365..70d82d1e2 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -598,6 +598,18 @@ class Documenter:
+             attr_docs = self.analyzer.find_attr_docs()
+             if self.objpath:
+                 key = ('.'.join(self.objpath[:-1]), self.objpath[-1])
++                # Try also with base class names for inherited attributes
++                if self.parent is not None:
++                    from inspect import getmro
++                    for cls in getmro(self.parent):
++                        try:
++                            qname = getattr(cls, "__qualname__", None)
++                            if qname:
++                                mro_key = (qname, self.objpath[-1])
++                                if mro_key not in attr_docs or mro_key != key:
++                                    key = mro_key
++                        except (AttributeError, Exception):
++                            pass
+                 if key in attr_docs:
+                     no_docstring = True
+                     # make a copy of docstring for attributes to avoid cache
+@@ -2171,6 +2183,18 @@ class UninitializedInstanceAttributeMixin(DataDocumenterMixinBase):
+                     analyzer.analyze()
+                     if qualname and self.objpath:
+                         key = (qualname, self.objpath[-1])
++                # Try also with base class names for inherited attributes
++                if self.parent is not None:
++                    from inspect import getmro
++                    for cls in getmro(self.parent):
++                        try:
++                            qname = getattr(cls, "__qualname__", None)
++                            if qname:
++                                mro_key = (qname, self.objpath[-1])
++                                if mro_key not in attr_docs or mro_key != key:
++                                    key = mro_key
++                        except (AttributeError, Exception):
++                            pass
+                         if key in analyzer.attr_docs:
+                             return list(analyzer.attr_docs[key])
+                 except (AttributeError, PycodeError):
+2026-12-09 16:24:12,967 - INFO - Eval script for sphinx-doc__sphinx-8548 written to logs/run_evaluation/20261209-155303/hosted_vllm__qwen3.5-4b/sphinx-doc__sphinx-8548/eval.sh; copying to container...
+2026-12-09 16:24:15,087 - INFO - Test runtime: 2.06 seconds
+2026-12-09 16:24:15,087 - INFO - Test output for sphinx-doc__sphinx-8548 written to logs/run_evaluation/20261209-155303/hosted_vllm__qwen3.5-4b/sphinx-doc__sphinx-8548/test_output.txt
+2026-12-09 16:24:15,124 - INFO - Git diff after:
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index ddfd2b365..70d82d1e2 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -598,6 +598,18 @@ class Documenter:
+             attr_docs = self.analyzer.find_attr_docs()
+             if self.objpath:
+                 key = ('.'.join(self.objpath[:-1]), self.objpath[-1])
++                # Try also with base class names for inherited attributes
++                if self.parent is not None:
++                    from inspect import getmro
++                    for cls in getmro(self.parent):
++                        try:
++                            qname = getattr(cls, "__qualname__", None)
++                            if qname:
++                                mro_key = (qname, self.objpath[-1])
++                                if mro_key not in attr_docs or mro_key != key:
++                                    key = mro_key
++                        except (AttributeError, Exception):
++                            pass
+                 if key in attr_docs:
+                     no_docstring = True
+                     # make a copy of docstring for attributes to avoid cache
+@@ -2171,6 +2183,18 @@ class UninitializedInstanceAttributeMixin(DataDocumenterMixinBase):
+                     analyzer.analyze()
+                     if qualname and self.objpath:
+                         key = (qualname, self.objpath[-1])
++                # Try also with base class names for inherited attributes
++                if self.parent is not None:
++                    from inspect import getmro
++                    for cls in getmro(self.parent):
++                        try:
++                            qname = getattr(cls, "__qualname__", None)
++                            if qname:
++                                mro_key = (qname, self.objpath[-1])
++                                if mro_key not in attr_docs or mro_key != key:
++                                    key = mro_key
++                        except (AttributeError, Exception):
++                            pass
+                         if key in analyzer.attr_docs:
+                             return list(analyzer.attr_docs[key])
+                 except (AttributeError, PycodeError):
+diff --git a/tests/test_ext_autodoc_autoclass.py b/tests/test_ext_autodoc_autoclass.py
+index c36305de3..6130f233a 100644
+--- a/tests/test_ext_autodoc_autoclass.py
++++ b/tests/test_ext_autodoc_autoclass.py
+@@ -51,6 +51,61 @@ def test_classes(app):
+     ]
+ 
+ 
++@pytest.mark.sphinx('html', testroot='ext-autodoc')
++def test_instance_variable(app):
++    options = {'members': True}
++    actual = do_autodoc(app, 'class', 'target.instance_variable.Bar', options)
++    assert list(actual) == [
++        '',
++        '.. py:class:: Bar()',
++        '   :module: target.instance_variable',
++        '',
++        '',
++        '   .. py:attribute:: Bar.attr2',
++        '      :module: target.instance_variable',
++        '',
++        '      docstring bar',
++        '',
++        '',
++        '   .. py:attribute:: Bar.attr3',
++        '      :module: target.instance_variable',
++        '',
++        '      docstring bar',
++        '',
++    ]
++
++
++@pytest.mark.sphinx('html', testroot='ext-autodoc')
++def test_inherited_instance_variable(app):
++    options = {'members': True,
++               'inherited-members': True}
++    actual = do_autodoc(app, 'class', 'target.instance_variable.Bar', options)
++    assert list(actual) == [
++        '',
++        '.. py:class:: Bar()',
++        '   :module: target.instance_variable',
++        '',
++        '',
++        '   .. py:attribute:: Bar.attr1',
++        '      :module: target.instance_variable',
++        '',
++        '      docstring foo',
++        '',
++        '',
++        '   .. py:attribute:: Bar.attr2',
++        '      :module: target.instance_variable',
++        '',
++        '      docstring bar',
++        '',
++        '',
++        '   .. py:attribute:: Bar.attr3',
++        '      :module: target.instance_variable',
++        '',
++        '      docstring bar',
++        '',
++    ]
++
++
+ def test_decorators(app):
+     actual = do_autodoc(app, 'class', 'target.decorator.Baz')
+     assert list(actual) == [
+2026-12-09 16:24:15,124 - INFO - Git diff changed after running eval script
+2026-12-09 16:24:15,124 - INFO - Grading answer for sphinx-doc__sphinx-8548...
+2026-12-09 16:24:15,125 - INFO - report: {'sphinx-doc__sphinx-8548': {'patch_is_None': False, 'patch_exists': True, 'patch_successfully_applied': True, 'resolved': False, 'infra_failure': False, 'tests_status': {'FAIL_TO_PASS': {'success': [], 'failure': ['tests/test_ext_autodoc_autoclass.py::test_inherited_instance_variable']}, 'PASS_TO_PASS': {'success': [], 'failure': ['tests/test_ext_autodoc_autoclass.py::test_classes', 'tests/test_ext_autodoc_autoclass.py::test_instance_variable', 'tests/test_ext_autodoc_autoclass.py::test_decorators', 'tests/test_ext_autodoc_autoclass.py::test_slots_attribute', 'tests/test_ext_autodoc_autoclass.py::test_show_inheritance_for_subclass_of_generic_type']}, 'FAIL_TO_FAIL': {'success': [], 'failure': []}, 'PASS_TO_FAIL': {'success': [], 'failure': []}}}}
+Result for sphinx-doc__sphinx-8548: resolved: False
+2026-12-09 16:24:15,125 - INFO - Attempting to stop container sweb.eval.sphinx-doc__sphinx-8548.20261209-155303...
+2026-12-09 16:24:30,361 - INFO - Container sweb.eval.sphinx-doc__sphinx-8548.20261209-155303 stopped successfully.
+2026-12-09 16:24:30,361 - INFO - Attempting to remove container sweb.eval.sphinx-doc__sphinx-8548.20261209-155303...
+2026-12-09 16:24:30,387 - INFO - Container sweb.eval.sphinx-doc__sphinx-8548.20261209-155303 removed successfully.

@@ -1,0 +1,29 @@
+diff --git a/sphinx/domains/cpp.py b/sphinx/domains/cpp.py
+index fe52d881d..99f19d9d4 100644
+--- a/sphinx/domains/cpp.py
++++ b/sphinx/domains/cpp.py
+@@ -4662,8 +4662,16 @@ class DefinitionParser(BaseParser):
+                       integer_literal_re, octal_literal_re]:
+             pos = self.pos
+             if self.match(regex):
++                # Consume standard numeric suffixes (used for deduced types in C++)
+                 while self.current_char in 'uUlLfF':
+                     self.pos += 1
++                # Check for user-defined literals (UDLs)
++                # After parsing a standard literal, if followed by ws and an identifier
++                # that's not a standard suffix, it's a UDL (e.g., 6.62607015e-34q_J)
++                self.skip_ws()
++                if self.current_char and self.match(identifier_re):
++                    # Consume the UDL suffix identifier
++                    self.pos += len(self.inner)
+                 return ASTNumberLiteral(self.definition[pos:self.pos])
+ 
+         string = self._parse_string()
+@@ -4684,7 +4692,6 @@ class DefinitionParser(BaseParser):
+ 
+         # TODO: user-defined lit
+         return None
+-
+     def _parse_fold_or_paren_expression(self) -> ASTExpression:
+         # "(" expression ")"
+         # fold-expression

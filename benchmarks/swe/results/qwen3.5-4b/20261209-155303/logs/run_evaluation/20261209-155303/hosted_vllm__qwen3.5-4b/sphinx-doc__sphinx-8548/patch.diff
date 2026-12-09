@@ -1,0 +1,42 @@
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index ddfd2b365..70d82d1e2 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -598,6 +598,18 @@ class Documenter:
+             attr_docs = self.analyzer.find_attr_docs()
+             if self.objpath:
+                 key = ('.'.join(self.objpath[:-1]), self.objpath[-1])
++                # Try also with base class names for inherited attributes
++                if self.parent is not None:
++                    from inspect import getmro
++                    for cls in getmro(self.parent):
++                        try:
++                            qname = getattr(cls, "__qualname__", None)
++                            if qname:
++                                mro_key = (qname, self.objpath[-1])
++                                if mro_key not in attr_docs or mro_key != key:
++                                    key = mro_key
++                        except (AttributeError, Exception):
++                            pass
+                 if key in attr_docs:
+                     no_docstring = True
+                     # make a copy of docstring for attributes to avoid cache
+@@ -2171,6 +2183,18 @@ class UninitializedInstanceAttributeMixin(DataDocumenterMixinBase):
+                     analyzer.analyze()
+                     if qualname and self.objpath:
+                         key = (qualname, self.objpath[-1])
++                # Try also with base class names for inherited attributes
++                if self.parent is not None:
++                    from inspect import getmro
++                    for cls in getmro(self.parent):
++                        try:
++                            qname = getattr(cls, "__qualname__", None)
++                            if qname:
++                                mro_key = (qname, self.objpath[-1])
++                                if mro_key not in attr_docs or mro_key != key:
++                                    key = mro_key
++                        except (AttributeError, Exception):
++                            pass
+                         if key in analyzer.attr_docs:
+                             return list(analyzer.attr_docs[key])
+                 except (AttributeError, PycodeError):

@@ -1,0 +1,152 @@
+2026-12-09 16:24:06,111 - INFO - Creating container for sphinx-doc__sphinx-8035...
+2026-12-09 16:24:06,135 - INFO - Container for sphinx-doc__sphinx-8035 created: 9edb4e2b7d4c761cdf9b74beb014e00aac884ff334e6160015b432c66cf73afc
+2026-12-09 16:24:06,341 - INFO - Container for sphinx-doc__sphinx-8035 started: 9edb4e2b7d4c761cdf9b74beb014e00aac884ff334e6160015b432c66cf73afc
+2026-12-09 16:24:06,341 - INFO - Intermediate patch for sphinx-doc__sphinx-8035 written to logs/run_evaluation/20261209-155303/hosted_vllm__qwen3.5-4b/sphinx-doc__sphinx-8035/patch.diff, now applying to container...
+2026-12-09 16:24:06,485 - INFO - >>>>> Applied Patch:
+Checking patch sphinx/ext/autodoc/__init__.py...
+Applied patch sphinx/ext/autodoc/__init__.py cleanly.
+
+2026-12-09 16:24:06,620 - INFO - Git diff before:
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index 8c3509c3b..7398bb326 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -87,6 +87,13 @@ def members_set_option(arg: Any) -> Union[object, Set[str]]:
+     return {x.strip() for x in arg.split(',') if x.strip()}
+ 
+ 
++def private_members_set_option(arg: Any) -> Union[object, Set[str]]:
++    """Used to convert the :private-members: option to auto directives."""
++    if arg is None:
++        return ALL
++    return {x.strip() for x in arg.split(',') if x.strip()}
++
++
+ def inherited_members_option(arg: Any) -> Union[object, Set[str]]:
+     """Used to convert the :members: option to auto directives."""
+     if arg is None:
+@@ -649,15 +656,27 @@ class Documenter:
+             elif (namespace, membername) in attr_docs:
+                 if want_all and isprivate:
+                     # ignore members whose name starts with _ by default
++                    # unless explicitly specified in :private-members: option
+                     keep = self.options.private_members
++                    if self.options.private_members not in (None, ALL):
++                        # check if member is in the private_members set
++                        if membername not in self.options.private_members:
++                            keep = False
+                 else:
+                     # keep documented attributes
+                     keep = True
+                 isattr = True
+             elif want_all and isprivate:
+                 # ignore members whose name starts with _ by default
+-                keep = self.options.private_members and \
+-                    (has_doc or self.options.undoc_members)
++                # unless explicitly specified in :private-members: option
++                keep = self.options.private_members
++                if self.options.private_members not in (None, ALL):
++                    # check if member is in the private_members set
++                    if membername not in self.options.private_members:
++                        keep = False
++                else:
++                    keep = True
++                keep = keep and (has_doc or self.options.undoc_members)
+             else:
+                 if self.options.members is ALL and is_filtered_inherited_member(membername):
+                     keep = False
+@@ -859,7 +878,7 @@ class ModuleDocumenter(Documenter):
+         'show-inheritance': bool_option, 'synopsis': identity,
+         'platform': identity, 'deprecated': bool_option,
+         'member-order': member_order_option, 'exclude-members': members_set_option,
+-        'private-members': bool_option, 'special-members': members_option,
++        'private-members': private_members_set_option, 'special-members': members_option,
+         'imported-members': bool_option, 'ignore-module-all': bool_option
+     }  # type: Dict[str, Callable]
+ 
+@@ -1279,7 +1298,7 @@ class ClassDocumenter(DocstringSignatureMixin, ModuleLevelDocumenter):  # type:
+         'noindex': bool_option, 'inherited-members': inherited_members_option,
+         'show-inheritance': bool_option, 'member-order': member_order_option,
+         'exclude-members': members_set_option,
+-        'private-members': bool_option, 'special-members': members_option,
++        'private-members': private_members_set_option, 'special-members': members_option,
+     }  # type: Dict[str, Callable]
+ 
+     _signature_class = None  # type: Any
+2026-12-09 16:24:06,620 - INFO - Eval script for sphinx-doc__sphinx-8035 written to logs/run_evaluation/20261209-155303/hosted_vllm__qwen3.5-4b/sphinx-doc__sphinx-8035/eval.sh; copying to container...
+2026-12-09 16:24:08,387 - INFO - Test runtime: 1.73 seconds
+2026-12-09 16:24:08,387 - INFO - Test output for sphinx-doc__sphinx-8035 written to logs/run_evaluation/20261209-155303/hosted_vllm__qwen3.5-4b/sphinx-doc__sphinx-8035/test_output.txt
+2026-12-09 16:24:08,422 - INFO - Git diff after:
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index 8c3509c3b..7398bb326 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -87,6 +87,13 @@ def members_set_option(arg: Any) -> Union[object, Set[str]]:
+     return {x.strip() for x in arg.split(',') if x.strip()}
+ 
+ 
++def private_members_set_option(arg: Any) -> Union[object, Set[str]]:
++    """Used to convert the :private-members: option to auto directives."""
++    if arg is None:
++        return ALL
++    return {x.strip() for x in arg.split(',') if x.strip()}
++
++
+ def inherited_members_option(arg: Any) -> Union[object, Set[str]]:
+     """Used to convert the :members: option to auto directives."""
+     if arg is None:
+@@ -649,15 +656,27 @@ class Documenter:
+             elif (namespace, membername) in attr_docs:
+                 if want_all and isprivate:
+                     # ignore members whose name starts with _ by default
++                    # unless explicitly specified in :private-members: option
+                     keep = self.options.private_members
++                    if self.options.private_members not in (None, ALL):
++                        # check if member is in the private_members set
++                        if membername not in self.options.private_members:
++                            keep = False
+                 else:
+                     # keep documented attributes
+                     keep = True
+                 isattr = True
+             elif want_all and isprivate:
+                 # ignore members whose name starts with _ by default
+-                keep = self.options.private_members and \
+-                    (has_doc or self.options.undoc_members)
++                # unless explicitly specified in :private-members: option
++                keep = self.options.private_members
++                if self.options.private_members not in (None, ALL):
++                    # check if member is in the private_members set
++                    if membername not in self.options.private_members:
++                        keep = False
++                else:
++                    keep = True
++                keep = keep and (has_doc or self.options.undoc_members)
+             else:
+                 if self.options.members is ALL and is_filtered_inherited_member(membername):
+                     keep = False
+@@ -859,7 +878,7 @@ class ModuleDocumenter(Documenter):
+         'show-inheritance': bool_option, 'synopsis': identity,
+         'platform': identity, 'deprecated': bool_option,
+         'member-order': member_order_option, 'exclude-members': members_set_option,
+-        'private-members': bool_option, 'special-members': members_option,
++        'private-members': private_members_set_option, 'special-members': members_option,
+         'imported-members': bool_option, 'ignore-module-all': bool_option
+     }  # type: Dict[str, Callable]
+ 
+@@ -1279,7 +1298,7 @@ class ClassDocumenter(DocstringSignatureMixin, ModuleLevelDocumenter):  # type:
+         'noindex': bool_option, 'inherited-members': inherited_members_option,
+         'show-inheritance': bool_option, 'member-order': member_order_option,
+         'exclude-members': members_set_option,
+-        'private-members': bool_option, 'special-members': members_option,
++        'private-members': private_members_set_option, 'special-members': members_option,
+     }  # type: Dict[str, Callable]
+ 
+     _signature_class = None  # type: Any
+2026-12-09 16:24:08,422 - INFO - Grading answer for sphinx-doc__sphinx-8035...
+2026-12-09 16:24:08,423 - INFO - report: {'sphinx-doc__sphinx-8035': {'patch_is_None': False, 'patch_exists': True, 'patch_successfully_applied': True, 'resolved': False, 'infra_failure': False, 'tests_status': {'FAIL_TO_PASS': {'success': ['tests/test_ext_autodoc_private_members.py::test_private_members'], 'failure': []}, 'PASS_TO_PASS': {'success': ['tests/test_ext_autodoc_private_members.py::test_private_field_and_private_members'], 'failure': ['tests/test_ext_autodoc_private_members.py::test_private_field']}, 'FAIL_TO_FAIL': {'success': [], 'failure': []}, 'PASS_TO_FAIL': {'success': [], 'failure': []}}}}
+Result for sphinx-doc__sphinx-8035: resolved: False
+2026-12-09 16:24:08,423 - INFO - Attempting to stop container sweb.eval.sphinx-doc__sphinx-8035.20261209-155303...
+2026-12-09 16:24:23,700 - INFO - Container sweb.eval.sphinx-doc__sphinx-8035.20261209-155303 stopped successfully.
+2026-12-09 16:24:23,700 - INFO - Attempting to remove container sweb.eval.sphinx-doc__sphinx-8035.20261209-155303...
+2026-12-09 16:24:23,727 - INFO - Container sweb.eval.sphinx-doc__sphinx-8035.20261209-155303 removed successfully.

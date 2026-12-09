@@ -1,0 +1,65 @@
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index f8e4be999..c0db1983e 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -1037,14 +1037,14 @@ class DocstringSignatureMixin:
+     feature of reading the signature from the docstring.
+     """
+ 
+-    def _find_signature(self, encoding: str = None) -> Tuple[str, str]:
++    def _find_signature(self, encoding: str = None) -> List[Tuple[str, str]]:
+         if encoding is not None:
+             warnings.warn("The 'encoding' argument to autodoc.%s._find_signature() is "
+                           "deprecated." % self.__class__.__name__,
+                           RemovedInSphinx40Warning, stacklevel=2)
+         docstrings = self.get_doc()
+         self._new_docstrings = docstrings[:]
+-        result = None
++        results: List[Tuple[str, str]] = []
+         for i, doclines in enumerate(docstrings):
+             # no lines in docstring, no match
+             if not doclines:
+@@ -1062,14 +1062,15 @@ class DocstringSignatureMixin:
+                     valid_names.extend(cls.__name__ for cls in self.object.__mro__)
+             if base not in valid_names:
+                 continue
+-            # re-prepare docstring to ignore more leading indentation
++            # continue to search for more overloaded signatures (for overloaded methods in SWIG)
+             tab_width = self.directive.state.document.settings.tab_width  # type: ignore
+             self._new_docstrings[i] = prepare_docstring('\n'.join(doclines[1:]),
+                                                         tabsize=tab_width)
+-            result = args, retann
+-            # don't look any further
+-            break
+-        return result
++            results.append((args, retann))
++        if not results:
++            return None
++        # Return all found signatures for overloaded methods
++        return results
+ 
+     def get_doc(self, encoding: str = None, ignore: int = None) -> List[List[str]]:
+         if encoding is not None:
+@@ -1087,7 +1088,8 @@ class DocstringSignatureMixin:
+             # the feature is enabled
+             result = self._find_signature()
+             if result is not None:
+-                self.args, self.retann = result
++                # For backward compatibility, use the first signature found
++                self.args, self.retann = result[0]
+         return super().format_signature(**kwargs)  # type: ignore
+ 
+ 
+@@ -1102,10 +1104,11 @@ class DocstringStripSignatureMixin(DocstringSignatureMixin):
+             # the feature is enabled
+             result = self._find_signature()
+             if result is not None:
++                # For backward compatibility, use the first signature found
+                 # Discarding _args is a only difference with
+                 # DocstringSignatureMixin.format_signature.
+                 # Documenter.format_signature use self.args value to format.
+-                _args, self.retann = result
++                _args, self.retann = result[0]
+         return super().format_signature(**kwargs)
+ 
+ 

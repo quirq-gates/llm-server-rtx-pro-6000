@@ -1,0 +1,39 @@
+diff --git a/sphinx/ext/napoleon/docstring.py b/sphinx/ext/napoleon/docstring.py
+index b3daa06f1..73db10aca 100644
+--- a/sphinx/ext/napoleon/docstring.py
++++ b/sphinx/ext/napoleon/docstring.py
+@@ -264,6 +264,21 @@ class GoogleDocstring:
+         indent = self._get_indent(line) + 1
+         _descs = [_desc] + self._dedent(self._consume_indented_block(indent))
+         _descs = self.__class__(_descs, self._config).lines()
++        # Handle multiple parameters on same line (e.g., "x1, x2 : array_like")
++        # by splitting comma-separated parameter names and yielding each as a separate field
++        if ',' in _name:
++            # Split on commas, handling the case where we have multiple params on one line
++            param_names = [_pn.strip() for _pn in _name.split(',') if _pn.strip()]
++            for param_name in param_names:
++                if prefer_type and not _type:
++                    _type, param_name = param_name, _type
++                param_name = self._escape_args_and_kwargs(param_name)
++                indent = self._get_indent(line) + 1
++                _descs = [_desc] + self._dedent(self._consume_indented_block(indent))
++                _descs = self.__class__(_descs, self._config).lines()
++                yield param_name, _type, _descs
++            return
++
+         return _name, _type, _descs
+ 
+     def _consume_fields(self, parse_type: bool = True, prefer_type: bool = False
+@@ -271,9 +286,9 @@ class GoogleDocstring:
+         self._consume_empty()
+         fields = []
+         while not self._is_section_break():
+-            _name, _type, _desc = self._consume_field(parse_type, prefer_type)
+-            if _name or _type or _desc:
+-                fields.append((_name, _type, _desc,))
++            for field in self._consume_field(parse_type, prefer_type):
++                if field:
++                    fields.append(field)
+         return fields
+ 
+     def _consume_inline_attribute(self) -> Tuple[str, List[str]]:

@@ -1,0 +1,98 @@
+2026-12-09 16:24:06,652 - INFO - Creating container for sphinx-doc__sphinx-8056...
+2026-12-09 16:24:06,681 - INFO - Container for sphinx-doc__sphinx-8056 created: 1e6cbb42f5dabeb9c3e0126f464b7e728ab08b4064f9f1c57db8b683d912afc1
+2026-12-09 16:24:06,884 - INFO - Container for sphinx-doc__sphinx-8056 started: 1e6cbb42f5dabeb9c3e0126f464b7e728ab08b4064f9f1c57db8b683d912afc1
+2026-12-09 16:24:06,884 - INFO - Intermediate patch for sphinx-doc__sphinx-8056 written to logs/run_evaluation/20261209-155303/hosted_vllm__qwen3.5-4b/sphinx-doc__sphinx-8056/patch.diff, now applying to container...
+2026-12-09 16:24:06,949 - INFO - >>>>> Applied Patch:
+Checking patch sphinx/ext/napoleon/docstring.py...
+Applied patch sphinx/ext/napoleon/docstring.py cleanly.
+
+2026-12-09 16:24:07,397 - INFO - Git diff before:
+diff --git a/sphinx/ext/napoleon/docstring.py b/sphinx/ext/napoleon/docstring.py
+index b3daa06f1..73db10aca 100644
+--- a/sphinx/ext/napoleon/docstring.py
++++ b/sphinx/ext/napoleon/docstring.py
+@@ -264,6 +264,21 @@ class GoogleDocstring:
+         indent = self._get_indent(line) + 1
+         _descs = [_desc] + self._dedent(self._consume_indented_block(indent))
+         _descs = self.__class__(_descs, self._config).lines()
++        # Handle multiple parameters on same line (e.g., "x1, x2 : array_like")
++        # by splitting comma-separated parameter names and yielding each as a separate field
++        if ',' in _name:
++            # Split on commas, handling the case where we have multiple params on one line
++            param_names = [_pn.strip() for _pn in _name.split(',') if _pn.strip()]
++            for param_name in param_names:
++                if prefer_type and not _type:
++                    _type, param_name = param_name, _type
++                param_name = self._escape_args_and_kwargs(param_name)
++                indent = self._get_indent(line) + 1
++                _descs = [_desc] + self._dedent(self._consume_indented_block(indent))
++                _descs = self.__class__(_descs, self._config).lines()
++                yield param_name, _type, _descs
++            return
++
+         return _name, _type, _descs
+ 
+     def _consume_fields(self, parse_type: bool = True, prefer_type: bool = False
+@@ -271,9 +286,9 @@ class GoogleDocstring:
+         self._consume_empty()
+         fields = []
+         while not self._is_section_break():
+-            _name, _type, _desc = self._consume_field(parse_type, prefer_type)
+-            if _name or _type or _desc:
+-                fields.append((_name, _type, _desc,))
++            for field in self._consume_field(parse_type, prefer_type):
++                if field:
++                    fields.append(field)
+         return fields
+ 
+     def _consume_inline_attribute(self) -> Tuple[str, List[str]]:
+2026-12-09 16:24:07,398 - INFO - Eval script for sphinx-doc__sphinx-8056 written to logs/run_evaluation/20261209-155303/hosted_vllm__qwen3.5-4b/sphinx-doc__sphinx-8056/eval.sh; copying to container...
+2026-12-09 16:24:09,595 - INFO - Test runtime: 2.16 seconds
+2026-12-09 16:24:09,596 - INFO - Test output for sphinx-doc__sphinx-8056 written to logs/run_evaluation/20261209-155303/hosted_vllm__qwen3.5-4b/sphinx-doc__sphinx-8056/test_output.txt
+2026-12-09 16:24:09,680 - INFO - Git diff after:
+diff --git a/sphinx/ext/napoleon/docstring.py b/sphinx/ext/napoleon/docstring.py
+index b3daa06f1..73db10aca 100644
+--- a/sphinx/ext/napoleon/docstring.py
++++ b/sphinx/ext/napoleon/docstring.py
+@@ -264,6 +264,21 @@ class GoogleDocstring:
+         indent = self._get_indent(line) + 1
+         _descs = [_desc] + self._dedent(self._consume_indented_block(indent))
+         _descs = self.__class__(_descs, self._config).lines()
++        # Handle multiple parameters on same line (e.g., "x1, x2 : array_like")
++        # by splitting comma-separated parameter names and yielding each as a separate field
++        if ',' in _name:
++            # Split on commas, handling the case where we have multiple params on one line
++            param_names = [_pn.strip() for _pn in _name.split(',') if _pn.strip()]
++            for param_name in param_names:
++                if prefer_type and not _type:
++                    _type, param_name = param_name, _type
++                param_name = self._escape_args_and_kwargs(param_name)
++                indent = self._get_indent(line) + 1
++                _descs = [_desc] + self._dedent(self._consume_indented_block(indent))
++                _descs = self.__class__(_descs, self._config).lines()
++                yield param_name, _type, _descs
++            return
++
+         return _name, _type, _descs
+ 
+     def _consume_fields(self, parse_type: bool = True, prefer_type: bool = False
+@@ -271,9 +286,9 @@ class GoogleDocstring:
+         self._consume_empty()
+         fields = []
+         while not self._is_section_break():
+-            _name, _type, _desc = self._consume_field(parse_type, prefer_type)
+-            if _name or _type or _desc:
+-                fields.append((_name, _type, _desc,))
++            for field in self._consume_field(parse_type, prefer_type):
++                if field:
++                    fields.append(field)
+         return fields
+ 
+     def _consume_inline_attribute(self) -> Tuple[str, List[str]]:
+2026-12-09 16:24:09,680 - INFO - Grading answer for sphinx-doc__sphinx-8056...
+2026-12-09 16:24:09,686 - INFO - report: {'sphinx-doc__sphinx-8056': {'patch_is_None': False, 'patch_exists': True, 'patch_successfully_applied': True, 'resolved': False, 'infra_failure': False, 'tests_status': {'FAIL_TO_PASS': {'success': [], 'failure': ['tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_multiple_parameters']}, 'PASS_TO_PASS': {'success': ['tests/test_ext_napoleon_docstring.py::InlineAttributeTest::test_class_data_member', 'tests/test_ext_napoleon_docstring.py::InlineAttributeTest::test_class_data_member_inline', 'tests/test_ext_napoleon_docstring.py::InlineAttributeTest::test_class_data_member_inline_no_type', 'tests/test_ext_napoleon_docstring.py::InlineAttributeTest::test_class_data_member_inline_ref_in_type', 'tests/test_ext_napoleon_docstring.py::GoogleDocstringTest::test_code_block_in_returns_section', 'tests/test_ext_napoleon_docstring.py::GoogleDocstringTest::test_colon_in_return_type', 'tests/test_ext_napoleon_docstring.py::GoogleDocstringTest::test_section_header_formatting', 'tests/test_ext_napoleon_docstring.py::GoogleDocstringTest::test_sphinx_admonitions', 'tests/test_ext_napoleon_docstring.py::GoogleDocstringTest::test_xrefs_in_return_type', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_convert_numpy_type_spec', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_recombine_set_tokens', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_recombine_set_tokens_invalid', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_section_header_underline_length', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_see_also_refs', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_sphinx_admonitions', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_token_type', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_tokenize_type_spec', 'tests/test_ext_napoleon_docstring.py::TestNumpyDocstring::test_escape_args_and_kwargs[x,', 'tests/test_ext_napoleon_docstring.py::TestNumpyDocstring::test_escape_args_and_kwargs[*args,', 'tests/test_ext_napoleon_docstring.py::TestNumpyDocstring::test_escape_args_and_kwargs[*x,'], 'failure': ['tests/test_ext_napoleon_docstring.py::NamedtupleSubclassTest::test_attributes_docstring', 'tests/test_ext_napoleon_docstring.py::GoogleDocstringTest::test_attributes_with_class_reference', 'tests/test_ext_napoleon_docstring.py::GoogleDocstringTest::test_custom_generic_sections', 'tests/test_ext_napoleon_docstring.py::GoogleDocstringTest::test_docstrings', 'tests/test_ext_napoleon_docstring.py::GoogleDocstringTest::test_keywords_with_types', 'tests/test_ext_napoleon_docstring.py::GoogleDocstringTest::test_kwargs_in_arguments', 'tests/test_ext_napoleon_docstring.py::GoogleDocstringTest::test_list_in_parameter_description', 'tests/test_ext_napoleon_docstring.py::GoogleDocstringTest::test_noindex', 'tests/test_ext_napoleon_docstring.py::GoogleDocstringTest::test_parameters_with_class_reference', 'tests/test_ext_napoleon_docstring.py::GoogleDocstringTest::test_raises_types', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_colon_in_return_type', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_docstrings', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_list_in_parameter_description', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_parameter_types', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_parameters_with_class_reference', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_parameters_without_class_reference', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_raises_types', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_underscore_in_attribute', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_underscore_in_attribute_strip_signature_backslash', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_xrefs_in_return_type']}, 'FAIL_TO_FAIL': {'success': [], 'failure': []}, 'PASS_TO_FAIL': {'success': [], 'failure': []}}}}
+Result for sphinx-doc__sphinx-8056: resolved: False
+2026-12-09 16:24:09,686 - INFO - Attempting to stop container sweb.eval.sphinx-doc__sphinx-8056.20261209-155303...
+2026-12-09 16:24:24,944 - INFO - Container sweb.eval.sphinx-doc__sphinx-8056.20261209-155303 stopped successfully.
+2026-12-09 16:24:24,944 - INFO - Attempting to remove container sweb.eval.sphinx-doc__sphinx-8056.20261209-155303...
+2026-12-09 16:24:24,969 - INFO - Container sweb.eval.sphinx-doc__sphinx-8056.20261209-155303 removed successfully.

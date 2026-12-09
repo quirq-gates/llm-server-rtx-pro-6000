@@ -1,0 +1,41 @@
+diff --git a/sphinx/builders/linkcheck.py b/sphinx/builders/linkcheck.py
+index dd5317087..9ef7c1ccf 100644
+--- a/sphinx/builders/linkcheck.py
++++ b/sphinx/builders/linkcheck.py
+@@ -13,6 +13,7 @@ import queue
+ import re
+ import socket
+ import threading
++import os
+ from html.parser import HTMLParser
+ from os import path
+ from typing import Any, Dict, List, Set, Tuple
+@@ -213,6 +214,28 @@ class CheckExternalLinksBuilder(Builder):
+             if len(uri) == 0 or uri.startswith(('#', 'mailto:', 'ftp:')):
+                 return 'unchecked', '', 0
+             elif not uri.startswith(('http:', 'https:')):
++                # Check if URI is a relative file path by checking file existence
++                doc_path = self.env.doc2path(docname, base=True)
++                doc_dir = os.path.dirname(doc_path) or self.env.srcdir
++                
++                try:
++                    if "/" in uri:
++                        abs_path = os.path.join(doc_dir, uri)
++                    else:
++                        abs_path = os.path.join(doc_dir, uri)
++                    
++                    if os.path.exists(abs_path):
++                        return 'working', 'old', 0
++                    
++                    # Also check in srcdir for simplicity
++                    abs_path_src = os.path.join(self.env.srcdir, os.path.basename(abs_path))
++                    if abs_path_src != abs_path and os.path.exists(abs_path_src):
++                        return 'working', 'old', 0
++                    
++                    return 'broken', 'File does not exist', 0
++                except Exception:
++                    pass
++                
+                 return 'local', '', 0
+             elif uri in self.good:
+                 return 'working', 'old', 0
