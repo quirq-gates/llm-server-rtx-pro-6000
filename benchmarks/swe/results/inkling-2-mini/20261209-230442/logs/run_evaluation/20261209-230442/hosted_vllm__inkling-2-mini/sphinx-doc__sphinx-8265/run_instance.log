@@ -1,0 +1,130 @@
+2026-12-10 01:12:27,240 - INFO - Creating container for sphinx-doc__sphinx-8265...
+2026-12-10 01:12:27,270 - INFO - Container for sphinx-doc__sphinx-8265 created: 15c72d9802493488b73f47e89e31d26fb912d3c0dd35add6fa8e49319a0fdff1
+2026-12-10 01:12:27,453 - INFO - Container for sphinx-doc__sphinx-8265 started: 15c72d9802493488b73f47e89e31d26fb912d3c0dd35add6fa8e49319a0fdff1
+2026-12-10 01:12:27,454 - INFO - Intermediate patch for sphinx-doc__sphinx-8265 written to logs/run_evaluation/20261209-230442/hosted_vllm__inkling-2-mini/sphinx-doc__sphinx-8265/patch.diff, now applying to container...
+2026-12-10 01:12:27,519 - INFO - >>>>> Applied Patch:
+Checking patch sphinx/util/inspect.py...
+Applied patch sphinx/util/inspect.py cleanly.
+
+2026-12-10 01:12:27,670 - INFO - Git diff before:
+diff --git a/sphinx/util/inspect.py b/sphinx/util/inspect.py
+index 378174993..65979409e 100644
+--- a/sphinx/util/inspect.py
++++ b/sphinx/util/inspect.py
+@@ -606,6 +606,23 @@ def signature_from_str(signature: str) -> inspect.Signature:
+     return signature_from_ast(function)
+ 
+ 
++def _unparse_default(node: ast.AST) -> str:
++    """Unparse *node* which represents a default argument value.
++
++    Tuple literals are wrapped in parentheses so that the resulting string
++    is a valid Python expression (``(1, 1, 1)``, not ``1, 1, 1``).
++    """
++    if isinstance(node, ast.Tuple):
++        elements = [_unparse_default(e) for e in node.elts]
++        if not elements:
++            return "()"
++        if len(elements) == 1:
++            # a single element tuple is still a tuple if it has a trailing comma
++            return "(%s,)" % elements[0]
++        return "(%s)" % ", ".join(elements)
++    return ast_unparse(node)
++
++
+ def signature_from_ast(node: ast.FunctionDef) -> inspect.Signature:
+     """Create a Signature object from AST *node*."""
+     args = node.args
+@@ -626,7 +643,7 @@ def signature_from_ast(node: ast.FunctionDef) -> inspect.Signature:
+             if defaults[i] is Parameter.empty:
+                 default = Parameter.empty
+             else:
+-                default = ast_unparse(defaults[i])
++                default = _unparse_default(defaults[i])
+ 
+             annotation = ast_unparse(arg.annotation) or Parameter.empty
+             params.append(Parameter(arg.arg, Parameter.POSITIONAL_ONLY,
+@@ -636,7 +653,7 @@ def signature_from_ast(node: ast.FunctionDef) -> inspect.Signature:
+         if defaults[i + posonlyargs] is Parameter.empty:
+             default = Parameter.empty
+         else:
+-            default = ast_unparse(defaults[i + posonlyargs])
++            default = _unparse_default(defaults[i + posonlyargs])
+ 
+         annotation = ast_unparse(arg.annotation) or Parameter.empty
+         params.append(Parameter(arg.arg, Parameter.POSITIONAL_OR_KEYWORD,
+@@ -648,7 +665,7 @@ def signature_from_ast(node: ast.FunctionDef) -> inspect.Signature:
+                                 annotation=annotation))
+ 
+     for i, arg in enumerate(args.kwonlyargs):
+-        default = ast_unparse(args.kw_defaults[i]) or Parameter.empty
++        default = _unparse_default(args.kw_defaults[i]) or Parameter.empty
+         annotation = ast_unparse(arg.annotation) or Parameter.empty
+         params.append(Parameter(arg.arg, Parameter.KEYWORD_ONLY, default=default,
+                                 annotation=annotation))
+2026-12-10 01:12:27,670 - INFO - Eval script for sphinx-doc__sphinx-8265 written to logs/run_evaluation/20261209-230442/hosted_vllm__inkling-2-mini/sphinx-doc__sphinx-8265/eval.sh; copying to container...
+2026-12-10 01:12:29,168 - INFO - Test runtime: 1.46 seconds
+2026-12-10 01:12:29,169 - INFO - Test output for sphinx-doc__sphinx-8265 written to logs/run_evaluation/20261209-230442/hosted_vllm__inkling-2-mini/sphinx-doc__sphinx-8265/test_output.txt
+2026-12-10 01:12:29,205 - INFO - Git diff after:
+diff --git a/sphinx/util/inspect.py b/sphinx/util/inspect.py
+index 378174993..65979409e 100644
+--- a/sphinx/util/inspect.py
++++ b/sphinx/util/inspect.py
+@@ -606,6 +606,23 @@ def signature_from_str(signature: str) -> inspect.Signature:
+     return signature_from_ast(function)
+ 
+ 
++def _unparse_default(node: ast.AST) -> str:
++    """Unparse *node* which represents a default argument value.
++
++    Tuple literals are wrapped in parentheses so that the resulting string
++    is a valid Python expression (``(1, 1, 1)``, not ``1, 1, 1``).
++    """
++    if isinstance(node, ast.Tuple):
++        elements = [_unparse_default(e) for e in node.elts]
++        if not elements:
++            return "()"
++        if len(elements) == 1:
++            # a single element tuple is still a tuple if it has a trailing comma
++            return "(%s,)" % elements[0]
++        return "(%s)" % ", ".join(elements)
++    return ast_unparse(node)
++
++
+ def signature_from_ast(node: ast.FunctionDef) -> inspect.Signature:
+     """Create a Signature object from AST *node*."""
+     args = node.args
+@@ -626,7 +643,7 @@ def signature_from_ast(node: ast.FunctionDef) -> inspect.Signature:
+             if defaults[i] is Parameter.empty:
+                 default = Parameter.empty
+             else:
+-                default = ast_unparse(defaults[i])
++                default = _unparse_default(defaults[i])
+ 
+             annotation = ast_unparse(arg.annotation) or Parameter.empty
+             params.append(Parameter(arg.arg, Parameter.POSITIONAL_ONLY,
+@@ -636,7 +653,7 @@ def signature_from_ast(node: ast.FunctionDef) -> inspect.Signature:
+         if defaults[i + posonlyargs] is Parameter.empty:
+             default = Parameter.empty
+         else:
+-            default = ast_unparse(defaults[i + posonlyargs])
++            default = _unparse_default(defaults[i + posonlyargs])
+ 
+         annotation = ast_unparse(arg.annotation) or Parameter.empty
+         params.append(Parameter(arg.arg, Parameter.POSITIONAL_OR_KEYWORD,
+@@ -648,7 +665,7 @@ def signature_from_ast(node: ast.FunctionDef) -> inspect.Signature:
+                                 annotation=annotation))
+ 
+     for i, arg in enumerate(args.kwonlyargs):
+-        default = ast_unparse(args.kw_defaults[i]) or Parameter.empty
++        default = _unparse_default(args.kw_defaults[i]) or Parameter.empty
+         annotation = ast_unparse(arg.annotation) or Parameter.empty
+         params.append(Parameter(arg.arg, Parameter.KEYWORD_ONLY, default=default,
+                                 annotation=annotation))
+2026-12-10 01:12:29,205 - INFO - Grading answer for sphinx-doc__sphinx-8265...
+2026-12-10 01:12:29,206 - INFO - report: {'sphinx-doc__sphinx-8265': {'patch_is_None': False, 'patch_exists': True, 'patch_successfully_applied': True, 'resolved': False, 'infra_failure': False, 'tests_status': {'FAIL_TO_PASS': {'success': [], 'failure': ['tests/test_pycode_ast.py::test_unparse[(1,']}, 'PASS_TO_PASS': {'success': ['tests/test_pycode_ast.py::test_unparse[a', 'tests/test_pycode_ast.py::test_unparse[os.path-os.path]', 'tests/test_pycode_ast.py::test_unparse[1', "tests/test_pycode_ast.py::test_unparse[b'bytes'-b'bytes']", 'tests/test_pycode_ast.py::test_unparse[object()-object()]', 'tests/test_pycode_ast.py::test_unparse[1234-1234_0]', "tests/test_pycode_ast.py::test_unparse[{'key1':", 'tests/test_pycode_ast.py::test_unparse[...-...]', 'tests/test_pycode_ast.py::test_unparse[Tuple[int,', 'tests/test_pycode_ast.py::test_unparse[~', 'tests/test_pycode_ast.py::test_unparse[lambda', 'tests/test_pycode_ast.py::test_unparse[[1,', 'tests/test_pycode_ast.py::test_unparse[sys-sys]', 'tests/test_pycode_ast.py::test_unparse[1234-1234_1]', 'tests/test_pycode_ast.py::test_unparse[not', 'tests/test_pycode_ast.py::test_unparse[{1,', "tests/test_pycode_ast.py::test_unparse['str'-'str']", 'tests/test_pycode_ast.py::test_unparse[+', 'tests/test_pycode_ast.py::test_unparse[-', 'tests/test_pycode_ast.py::test_unparse[()-()]', 'tests/test_pycode_ast.py::test_unparse_None', 'tests/test_pycode_ast.py::test_unparse_py38'], 'failure': []}, 'FAIL_TO_FAIL': {'success': [], 'failure': []}, 'PASS_TO_FAIL': {'success': [], 'failure': []}}}}
+Result for sphinx-doc__sphinx-8265: resolved: False
+2026-12-10 01:12:29,206 - INFO - Attempting to stop container sweb.eval.sphinx-doc__sphinx-8265.20261209-230442...
+2026-12-10 01:12:44,545 - INFO - Container sweb.eval.sphinx-doc__sphinx-8265.20261209-230442 stopped successfully.
+2026-12-10 01:12:44,545 - INFO - Attempting to remove container sweb.eval.sphinx-doc__sphinx-8265.20261209-230442...
+2026-12-10 01:12:44,571 - INFO - Container sweb.eval.sphinx-doc__sphinx-8265.20261209-230442 removed successfully.

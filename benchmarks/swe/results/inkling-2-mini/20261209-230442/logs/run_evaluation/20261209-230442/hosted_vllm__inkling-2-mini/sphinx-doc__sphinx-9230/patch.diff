@@ -1,0 +1,61 @@
+diff --git a/sphinx/util/docfields.py b/sphinx/util/docfields.py
+index 3a3367ebe..9336bd63c 100644
+--- a/sphinx/util/docfields.py
++++ b/sphinx/util/docfields.py
+@@ -9,7 +9,7 @@
+     :license: BSD, see LICENSE for details.
+ """
+ 
+-from typing import TYPE_CHECKING, Any, Dict, List, Tuple, Type, Union, cast
++from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Type, Union, cast
+ 
+ from docutils import nodes
+ from docutils.nodes import Node
+@@ -35,6 +35,32 @@ def _is_single_paragraph(node: nodes.field_body) -> bool:
+     return False
+ 
+ 
++def _split_typed_arg(arg) -> Optional[Tuple[str, str]]:
++    """Split a typed-field argument into (type, name).
++
++    The type may contain whitespace inside parentheses/brackets (e.g.
++    ``dict(str, str) opc_meta``), so the split point is the last whitespace
++    that is outside of such brackets; everything after it must be a single
++    name with no whitespace, everything before it is the type.
++    """
++    depth = 0
++    split_pos = -1
++    for i, ch in enumerate(arg):
++        if ch in '([{':
++            depth += 1
++        elif ch in ')]}':
++            depth -= 1
++        elif ch.isspace() and depth <= 0:
++            split_pos = i
++    if split_pos < 0:
++        return None
++    argtype = arg[:split_pos].strip()
++    argname = arg[split_pos + 1:].strip()
++    if not argtype or not argname or any(c.isspace() for c in argname):
++        return None
++    return argtype, argname
++
++
+ class Field:
+     """A doc field that is never grouped.  It can have an argument or not, the
+     argument can be linked using a specified *rolename*.  Field should be used
+@@ -297,11 +323,9 @@ class DocFieldTransformer:
+ 
+             # also support syntax like ``:param type name:``
+             if typedesc.is_typed:
+-                try:
+-                    argtype, argname = fieldarg.split(None, 1)
+-                except ValueError:
+-                    pass
+-                else:
++                parts = _split_typed_arg(fieldarg)
++                if parts is not None:
++                    argtype, argname = parts
+                     types.setdefault(typename, {})[argname] = \
+                         [nodes.Text(argtype)]
+                     fieldarg = argname

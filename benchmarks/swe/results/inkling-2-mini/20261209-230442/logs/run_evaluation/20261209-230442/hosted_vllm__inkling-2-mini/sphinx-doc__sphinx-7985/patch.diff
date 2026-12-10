@@ -1,0 +1,59 @@
+diff --git a/sphinx/builders/linkcheck.py b/sphinx/builders/linkcheck.py
+index dd5317087..45f9f4de7 100644
+--- a/sphinx/builders/linkcheck.py
++++ b/sphinx/builders/linkcheck.py
+@@ -208,12 +208,53 @@ class CheckExternalLinksBuilder(Builder):
+                 else:
+                     return 'redirected', new_url, 0
+ 
++        def check_local_uri() -> Tuple[str, str, int]:
++            # split off the anchor and query string
++            req_url = uri.split('#', 1)[0].split('?', 1)[0]
++            if not req_url:
++                # anchor-only URI: nothing to check
++                return 'unchecked', '', 0
++
++            # only plain relative URIs and file: URIs can be checked
++            # without the network; leave any other scheme untouched
++            parsed = urlparse(req_url)
++            scheme = parsed.scheme.lower()
++            if scheme and scheme != 'file':
++                return 'local', '', 0
++            local_path = parsed.path if scheme == 'file' else req_url
++
++            # relative local links are resolved relative to the directory
++            # of the current document, mirroring the output file structure
++            doc_dir = path.dirname(docname)
++            target = path.join(self.srcdir, doc_dir, local_path)
++            if path.exists(target):
++                return 'local', '', 0
++
++            # also accept references to other documents by name
++            # (e.g. 'other.html'); source files are named
++            # differently from the URIs written into the output
++            stem = local_path
++            for ext in ('.html', '.htm'):
++                if stem.endswith(ext):
++                    stem = stem[:-len(ext)]
++                    break
++            if stem != local_path:
++                docname_candidate = path.join(doc_dir, stem) if doc_dir else stem
++                if docname_candidate in self.env.all_docs:
++                    return 'local', '', 0
++
++            # this is a local link whose target does not exist;
++            # anchors of local links are not checked
++            info = __('local link target not found: %s') % local_path
++            self.broken[uri] = info
++            return 'broken', info, 0
++
+         def check() -> Tuple[str, str, int]:
+             # check for various conditions without bothering the network
+             if len(uri) == 0 or uri.startswith(('#', 'mailto:', 'ftp:')):
+                 return 'unchecked', '', 0
+             elif not uri.startswith(('http:', 'https:')):
+-                return 'local', '', 0
++                return check_local_uri()
+             elif uri in self.good:
+                 return 'working', 'old', 0
+             elif uri in self.broken:

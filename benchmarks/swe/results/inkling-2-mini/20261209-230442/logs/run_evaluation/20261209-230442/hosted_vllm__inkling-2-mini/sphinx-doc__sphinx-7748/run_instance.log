@@ -1,0 +1,218 @@
+2026-12-10 01:12:23,717 - INFO - Creating container for sphinx-doc__sphinx-7748...
+2026-12-10 01:12:23,744 - INFO - Container for sphinx-doc__sphinx-7748 created: 635d435c32ada99a7f0c19d50b7077b8b062da4e91847b3161d3cf8c3182bdb2
+2026-12-10 01:12:24,337 - INFO - Container for sphinx-doc__sphinx-7748 started: 635d435c32ada99a7f0c19d50b7077b8b062da4e91847b3161d3cf8c3182bdb2
+2026-12-10 01:12:24,338 - INFO - Intermediate patch for sphinx-doc__sphinx-7748 written to logs/run_evaluation/20261209-230442/hosted_vllm__inkling-2-mini/sphinx-doc__sphinx-7748/patch.diff, now applying to container...
+2026-12-10 01:12:24,413 - INFO - >>>>> Applied Patch:
+Checking patch doc/usage/extensions/autodoc.rst...
+Checking patch sphinx/ext/autodoc/__init__.py...
+Applied patch doc/usage/extensions/autodoc.rst cleanly.
+Applied patch sphinx/ext/autodoc/__init__.py cleanly.
+
+2026-12-10 01:12:24,558 - INFO - Git diff before:
+diff --git a/doc/usage/extensions/autodoc.rst b/doc/usage/extensions/autodoc.rst
+index 36be7568b..9dcf88bde 100644
+--- a/doc/usage/extensions/autodoc.rst
++++ b/doc/usage/extensions/autodoc.rst
+@@ -450,9 +450,11 @@ There are also config values that you can set:
+    function's docstring.
+ 
+    If this boolean value is set to ``True`` (which is the default), autodoc will
+-   look at the first line of the docstring for functions and methods, and if it
+-   looks like a signature, use the line as the signature and remove it from the
+-   docstring content.
++   look at the leading lines of the docstring for functions and methods, and if
++   a line looks like a signature, use the line as the signature and remove it
++   from the docstring content.  Multiple leading signature lines are rendered
++   as separate signatures, e.g. for overloaded methods (the convention used
++   by swig-wrapped C++ classes).
+ 
+    .. versionadded:: 1.1
+ 
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index f8e4be999..c533387c4 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -1037,7 +1037,7 @@ class DocstringSignatureMixin:
+     feature of reading the signature from the docstring.
+     """
+ 
+-    def _find_signature(self, encoding: str = None) -> Tuple[str, str]:
++    def _find_signature(self, encoding: str = None) -> List[Tuple[str, str]]:
+         if encoding is not None:
+             warnings.warn("The 'encoding' argument to autodoc.%s._find_signature() is "
+                           "deprecated." % self.__class__.__name__,
+@@ -1062,11 +1062,25 @@ class DocstringSignatureMixin:
+                     valid_names.extend(cls.__name__ for cls in self.object.__mro__)
+             if base not in valid_names:
+                 continue
++            # collect the leading signature lines, since overloaded methods
++            # (e.g. wrapped by swig) have one signature line per overloaded
++            # variant at the start of the docstring
++            signatures = []
++            line = 0
++            while line < len(doclines):
++                match = py_ext_sig_re.match(doclines[line])
++                if not match:
++                    break
++                exmod, path, base, args, retann = match.groups()
++                if base not in valid_names:
++                    break
++                signatures.append((args, retann))
++                line += 1
+             # re-prepare docstring to ignore more leading indentation
+             tab_width = self.directive.state.document.settings.tab_width  # type: ignore
+-            self._new_docstrings[i] = prepare_docstring('\n'.join(doclines[1:]),
++            self._new_docstrings[i] = prepare_docstring('\n'.join(doclines[line:]),
+                                                         tabsize=tab_width)
+-            result = args, retann
++            result = signatures
+             # don't look any further
+             break
+         return result
+@@ -1085,9 +1099,20 @@ class DocstringSignatureMixin:
+         if self.args is None and self.env.config.autodoc_docstring_signature:  # type: ignore
+             # only act if a signature is not explicitly given already, and if
+             # the feature is enabled
+-            result = self._find_signature()
+-            if result is not None:
+-                self.args, self.retann = result
++            results = self._find_signature()
++            if results:
++                if len(results) > 1:
++                    # multiple signatures, e.g. for overloaded methods, one
++                    # signature per line
++                    sigs = []
++                    for args, retann in results:
++                        self.args, self.retann = args, retann
++                        sigs.append(super().format_signature(**kwargs))
++                    self.args = None  # type: ignore
++                    self.retann = None  # type: ignore
++                    return '\n'.join(sig for sig in sigs if sig)
++                self.args, self.retann = results[0]
++            return super().format_signature(**kwargs)  # type: ignore
+         return super().format_signature(**kwargs)  # type: ignore
+ 
+ 
+@@ -1100,12 +1125,12 @@ class DocstringStripSignatureMixin(DocstringSignatureMixin):
+         if self.args is None and self.env.config.autodoc_docstring_signature:  # type: ignore
+             # only act if a signature is not explicitly given already, and if
+             # the feature is enabled
+-            result = self._find_signature()
+-            if result is not None:
++            results = self._find_signature()
++            if results:
+                 # Discarding _args is a only difference with
+                 # DocstringSignatureMixin.format_signature.
+                 # Documenter.format_signature use self.args value to format.
+-                _args, self.retann = result
++                _args, self.retann = results[0]
+         return super().format_signature(**kwargs)
+2026-12-10 01:12:24,558 - INFO - Eval script for sphinx-doc__sphinx-7748 written to logs/run_evaluation/20261209-230442/hosted_vllm__inkling-2-mini/sphinx-doc__sphinx-7748/eval.sh; copying to container...
+2026-12-10 01:12:26,884 - INFO - Test runtime: 2.29 seconds
+2026-12-10 01:12:26,884 - INFO - Test output for sphinx-doc__sphinx-7748 written to logs/run_evaluation/20261209-230442/hosted_vllm__inkling-2-mini/sphinx-doc__sphinx-7748/test_output.txt
+2026-12-10 01:12:26,919 - INFO - Git diff after:
+diff --git a/doc/usage/extensions/autodoc.rst b/doc/usage/extensions/autodoc.rst
+index 36be7568b..9dcf88bde 100644
+--- a/doc/usage/extensions/autodoc.rst
++++ b/doc/usage/extensions/autodoc.rst
+@@ -450,9 +450,11 @@ There are also config values that you can set:
+    function's docstring.
+ 
+    If this boolean value is set to ``True`` (which is the default), autodoc will
+-   look at the first line of the docstring for functions and methods, and if it
+-   looks like a signature, use the line as the signature and remove it from the
+-   docstring content.
++   look at the leading lines of the docstring for functions and methods, and if
++   a line looks like a signature, use the line as the signature and remove it
++   from the docstring content.  Multiple leading signature lines are rendered
++   as separate signatures, e.g. for overloaded methods (the convention used
++   by swig-wrapped C++ classes).
+ 
+    .. versionadded:: 1.1
+ 
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index f8e4be999..c533387c4 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -1037,7 +1037,7 @@ class DocstringSignatureMixin:
+     feature of reading the signature from the docstring.
+     """
+ 
+-    def _find_signature(self, encoding: str = None) -> Tuple[str, str]:
++    def _find_signature(self, encoding: str = None) -> List[Tuple[str, str]]:
+         if encoding is not None:
+             warnings.warn("The 'encoding' argument to autodoc.%s._find_signature() is "
+                           "deprecated." % self.__class__.__name__,
+@@ -1062,11 +1062,25 @@ class DocstringSignatureMixin:
+                     valid_names.extend(cls.__name__ for cls in self.object.__mro__)
+             if base not in valid_names:
+                 continue
++            # collect the leading signature lines, since overloaded methods
++            # (e.g. wrapped by swig) have one signature line per overloaded
++            # variant at the start of the docstring
++            signatures = []
++            line = 0
++            while line < len(doclines):
++                match = py_ext_sig_re.match(doclines[line])
++                if not match:
++                    break
++                exmod, path, base, args, retann = match.groups()
++                if base not in valid_names:
++                    break
++                signatures.append((args, retann))
++                line += 1
+             # re-prepare docstring to ignore more leading indentation
+             tab_width = self.directive.state.document.settings.tab_width  # type: ignore
+-            self._new_docstrings[i] = prepare_docstring('\n'.join(doclines[1:]),
++            self._new_docstrings[i] = prepare_docstring('\n'.join(doclines[line:]),
+                                                         tabsize=tab_width)
+-            result = args, retann
++            result = signatures
+             # don't look any further
+             break
+         return result
+@@ -1085,9 +1099,20 @@ class DocstringSignatureMixin:
+         if self.args is None and self.env.config.autodoc_docstring_signature:  # type: ignore
+             # only act if a signature is not explicitly given already, and if
+             # the feature is enabled
+-            result = self._find_signature()
+-            if result is not None:
+-                self.args, self.retann = result
++            results = self._find_signature()
++            if results:
++                if len(results) > 1:
++                    # multiple signatures, e.g. for overloaded methods, one
++                    # signature per line
++                    sigs = []
++                    for args, retann in results:
++                        self.args, self.retann = args, retann
++                        sigs.append(super().format_signature(**kwargs))
++                    self.args = None  # type: ignore
++                    self.retann = None  # type: ignore
++                    return '\n'.join(sig for sig in sigs if sig)
++                self.args, self.retann = results[0]
++            return super().format_signature(**kwargs)  # type: ignore
+         return super().format_signature(**kwargs)  # type: ignore
+ 
+ 
+@@ -1100,12 +1125,12 @@ class DocstringStripSignatureMixin(DocstringSignatureMixin):
+         if self.args is None and self.env.config.autodoc_docstring_signature:  # type: ignore
+             # only act if a signature is not explicitly given already, and if
+             # the feature is enabled
+-            result = self._find_signature()
+-            if result is not None:
++            results = self._find_signature()
++            if results:
+                 # Discarding _args is a only difference with
+                 # DocstringSignatureMixin.format_signature.
+                 # Documenter.format_signature use self.args value to format.
+-                _args, self.retann = result
++                _args, self.retann = results[0]
+         return super().format_signature(**kwargs)
+2026-12-10 01:12:26,919 - INFO - Grading answer for sphinx-doc__sphinx-7748...
+2026-12-10 01:12:26,922 - INFO - report: {'sphinx-doc__sphinx-7748': {'patch_is_None': False, 'patch_exists': True, 'patch_successfully_applied': True, 'resolved': False, 'infra_failure': False, 'tests_status': {'FAIL_TO_PASS': {'success': [], 'failure': ['tests/test_ext_autodoc_configs.py::test_autoclass_content_and_docstring_signature_init', 'tests/test_ext_autodoc_configs.py::test_autoclass_content_and_docstring_signature_both']}, 'PASS_TO_PASS': {'success': ['tests/test_ext_autodoc_configs.py::test_autoclass_content_class', 'tests/test_ext_autodoc_configs.py::test_autoclass_content_init', 'tests/test_ext_autodoc_configs.py::test_autoclass_content_both', 'tests/test_ext_autodoc_configs.py::test_autodoc_inherit_docstrings', 'tests/test_ext_autodoc_configs.py::test_autodoc_docstring_signature', 'tests/test_ext_autodoc_configs.py::test_autoclass_content_and_docstring_signature_class', 'tests/test_ext_autodoc_configs.py::test_mocked_module_imports', 'tests/test_ext_autodoc_configs.py::test_autodoc_typehints_signature', 'tests/test_ext_autodoc_configs.py::test_autodoc_typehints_none', 'tests/test_ext_autodoc_configs.py::test_autodoc_typehints_description', 'tests/test_ext_autodoc_configs.py::test_autodoc_default_options', 'tests/test_ext_autodoc_configs.py::test_autodoc_default_options_with_values'], 'failure': []}, 'FAIL_TO_FAIL': {'success': [], 'failure': []}, 'PASS_TO_FAIL': {'success': [], 'failure': []}}}}
+Result for sphinx-doc__sphinx-7748: resolved: False
+2026-12-10 01:12:26,922 - INFO - Attempting to stop container sweb.eval.sphinx-doc__sphinx-7748.20261209-230442...
+2026-12-10 01:12:42,489 - INFO - Container sweb.eval.sphinx-doc__sphinx-7748.20261209-230442 stopped successfully.
+2026-12-10 01:12:42,489 - INFO - Attempting to remove container sweb.eval.sphinx-doc__sphinx-7748.20261209-230442...
+2026-12-10 01:12:42,517 - INFO - Container sweb.eval.sphinx-doc__sphinx-7748.20261209-230442 removed successfully.

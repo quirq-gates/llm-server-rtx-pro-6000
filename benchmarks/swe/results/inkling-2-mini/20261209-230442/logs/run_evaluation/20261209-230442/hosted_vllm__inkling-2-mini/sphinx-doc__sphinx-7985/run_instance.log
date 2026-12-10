@@ -1,0 +1,138 @@
+2026-12-10 01:12:23,955 - INFO - Creating container for sphinx-doc__sphinx-7985...
+2026-12-10 01:12:24,014 - INFO - Container for sphinx-doc__sphinx-7985 created: 6aa3c000e0ec45b0527268a2afc8dc2340634e52d75961721d3ebd9de7559514
+2026-12-10 01:12:24,546 - INFO - Container for sphinx-doc__sphinx-7985 started: 6aa3c000e0ec45b0527268a2afc8dc2340634e52d75961721d3ebd9de7559514
+2026-12-10 01:12:24,546 - INFO - Intermediate patch for sphinx-doc__sphinx-7985 written to logs/run_evaluation/20261209-230442/hosted_vllm__inkling-2-mini/sphinx-doc__sphinx-7985/patch.diff, now applying to container...
+2026-12-10 01:12:24,612 - INFO - >>>>> Applied Patch:
+Checking patch sphinx/builders/linkcheck.py...
+Applied patch sphinx/builders/linkcheck.py cleanly.
+
+2026-12-10 01:12:25,005 - INFO - Git diff before:
+diff --git a/sphinx/builders/linkcheck.py b/sphinx/builders/linkcheck.py
+index dd5317087..45f9f4de7 100644
+--- a/sphinx/builders/linkcheck.py
++++ b/sphinx/builders/linkcheck.py
+@@ -208,12 +208,53 @@ class CheckExternalLinksBuilder(Builder):
+                 else:
+                     return 'redirected', new_url, 0
+ 
++        def check_local_uri() -> Tuple[str, str, int]:
++            # split off the anchor and query string
++            req_url = uri.split('#', 1)[0].split('?', 1)[0]
++            if not req_url:
++                # anchor-only URI: nothing to check
++                return 'unchecked', '', 0
++
++            # only plain relative URIs and file: URIs can be checked
++            # without the network; leave any other scheme untouched
++            parsed = urlparse(req_url)
++            scheme = parsed.scheme.lower()
++            if scheme and scheme != 'file':
++                return 'local', '', 0
++            local_path = parsed.path if scheme == 'file' else req_url
++
++            # relative local links are resolved relative to the directory
++            # of the current document, mirroring the output file structure
++            doc_dir = path.dirname(docname)
++            target = path.join(self.srcdir, doc_dir, local_path)
++            if path.exists(target):
++                return 'local', '', 0
++
++            # also accept references to other documents by name
++            # (e.g. 'other.html'); source files are named
++            # differently from the URIs written into the output
++            stem = local_path
++            for ext in ('.html', '.htm'):
++                if stem.endswith(ext):
++                    stem = stem[:-len(ext)]
++                    break
++            if stem != local_path:
++                docname_candidate = path.join(doc_dir, stem) if doc_dir else stem
++                if docname_candidate in self.env.all_docs:
++                    return 'local', '', 0
++
++            # this is a local link whose target does not exist;
++            # anchors of local links are not checked
++            info = __('local link target not found: %s') % local_path
++            self.broken[uri] = info
++            return 'broken', info, 0
++
+         def check() -> Tuple[str, str, int]:
+             # check for various conditions without bothering the network
+             if len(uri) == 0 or uri.startswith(('#', 'mailto:', 'ftp:')):
+                 return 'unchecked', '', 0
+             elif not uri.startswith(('http:', 'https:')):
+-                return 'local', '', 0
++                return check_local_uri()
+             elif uri in self.good:
+                 return 'working', 'old', 0
+             elif uri in self.broken:
+2026-12-10 01:12:25,005 - INFO - Eval script for sphinx-doc__sphinx-7985 written to logs/run_evaluation/20261209-230442/hosted_vllm__inkling-2-mini/sphinx-doc__sphinx-7985/eval.sh; copying to container...
+2026-12-10 01:12:33,458 - INFO - Test runtime: 8.42 seconds
+2026-12-10 01:12:33,458 - INFO - Test output for sphinx-doc__sphinx-7985 written to logs/run_evaluation/20261209-230442/hosted_vllm__inkling-2-mini/sphinx-doc__sphinx-7985/test_output.txt
+2026-12-10 01:12:33,493 - INFO - Git diff after:
+diff --git a/sphinx/builders/linkcheck.py b/sphinx/builders/linkcheck.py
+index dd5317087..45f9f4de7 100644
+--- a/sphinx/builders/linkcheck.py
++++ b/sphinx/builders/linkcheck.py
+@@ -208,12 +208,53 @@ class CheckExternalLinksBuilder(Builder):
+                 else:
+                     return 'redirected', new_url, 0
+ 
++        def check_local_uri() -> Tuple[str, str, int]:
++            # split off the anchor and query string
++            req_url = uri.split('#', 1)[0].split('?', 1)[0]
++            if not req_url:
++                # anchor-only URI: nothing to check
++                return 'unchecked', '', 0
++
++            # only plain relative URIs and file: URIs can be checked
++            # without the network; leave any other scheme untouched
++            parsed = urlparse(req_url)
++            scheme = parsed.scheme.lower()
++            if scheme and scheme != 'file':
++                return 'local', '', 0
++            local_path = parsed.path if scheme == 'file' else req_url
++
++            # relative local links are resolved relative to the directory
++            # of the current document, mirroring the output file structure
++            doc_dir = path.dirname(docname)
++            target = path.join(self.srcdir, doc_dir, local_path)
++            if path.exists(target):
++                return 'local', '', 0
++
++            # also accept references to other documents by name
++            # (e.g. 'other.html'); source files are named
++            # differently from the URIs written into the output
++            stem = local_path
++            for ext in ('.html', '.htm'):
++                if stem.endswith(ext):
++                    stem = stem[:-len(ext)]
++                    break
++            if stem != local_path:
++                docname_candidate = path.join(doc_dir, stem) if doc_dir else stem
++                if docname_candidate in self.env.all_docs:
++                    return 'local', '', 0
++
++            # this is a local link whose target does not exist;
++            # anchors of local links are not checked
++            info = __('local link target not found: %s') % local_path
++            self.broken[uri] = info
++            return 'broken', info, 0
++
+         def check() -> Tuple[str, str, int]:
+             # check for various conditions without bothering the network
+             if len(uri) == 0 or uri.startswith(('#', 'mailto:', 'ftp:')):
+                 return 'unchecked', '', 0
+             elif not uri.startswith(('http:', 'https:')):
+-                return 'local', '', 0
++                return check_local_uri()
+             elif uri in self.good:
+                 return 'working', 'old', 0
+             elif uri in self.broken:
+2026-12-10 01:12:33,493 - INFO - Grading answer for sphinx-doc__sphinx-7985...
+2026-12-10 01:12:33,496 - INFO - report: {'sphinx-doc__sphinx-7985': {'patch_is_None': False, 'patch_exists': True, 'patch_successfully_applied': True, 'resolved': False, 'infra_failure': False, 'tests_status': {'FAIL_TO_PASS': {'success': [], 'failure': ['tests/test_build_linkcheck.py::test_defaults', 'tests/test_build_linkcheck.py::test_anchors_ignored']}, 'PASS_TO_PASS': {'success': ['tests/test_build_linkcheck.py::test_defaults_json', 'tests/test_build_linkcheck.py::test_auth', 'tests/test_build_linkcheck.py::test_linkcheck_request_headers'], 'failure': []}, 'FAIL_TO_FAIL': {'success': [], 'failure': []}, 'PASS_TO_FAIL': {'success': [], 'failure': []}}}}
+Result for sphinx-doc__sphinx-7985: resolved: False
+2026-12-10 01:12:33,496 - INFO - Attempting to stop container sweb.eval.sphinx-doc__sphinx-7985.20261209-230442...
+2026-12-10 01:12:48,750 - INFO - Container sweb.eval.sphinx-doc__sphinx-7985.20261209-230442 stopped successfully.
+2026-12-10 01:12:48,750 - INFO - Attempting to remove container sweb.eval.sphinx-doc__sphinx-7985.20261209-230442...
+2026-12-10 01:12:48,777 - INFO - Container sweb.eval.sphinx-doc__sphinx-7985.20261209-230442 removed successfully.

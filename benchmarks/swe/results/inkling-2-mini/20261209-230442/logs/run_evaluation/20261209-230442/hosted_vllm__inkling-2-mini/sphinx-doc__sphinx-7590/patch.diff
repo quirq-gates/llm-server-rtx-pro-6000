@@ -1,0 +1,129 @@
+diff --git a/sphinx/domains/cpp.py b/sphinx/domains/cpp.py
+index fe52d881d..b8e9ef2e1 100644
+--- a/sphinx/domains/cpp.py
++++ b/sphinx/domains/cpp.py
+@@ -314,6 +314,9 @@ _fold_operator_re = re.compile(r'''(?x)
+     |   !=
+     |   [<>=/*%+|&^~-]=?
+ ''')
++# user-defined literal suffix (attached directly to a literal)
++_udl_suffix_re = re.compile(r'[a-zA-Z_][a-zA-Z0-9_]*')
++
+ # see https://en.cppreference.com/w/cpp/keyword
+ _keywords = [
+     'alignas', 'alignof', 'and', 'and_eq', 'asm', 'auto', 'bitand', 'bitor',
+@@ -823,14 +826,17 @@ class ASTBooleanLiteral(ASTLiteral):
+ 
+ 
+ class ASTNumberLiteral(ASTLiteral):
+-    def __init__(self, data: str) -> None:
++    def __init__(self, data: str, udl: str = None) -> None:
+         self.data = data
++        self.udl = udl
+ 
+     def _stringify(self, transform: StringifyTransform) -> str:
++        if self.udl:
++            return self.data + self.udl
+         return self.data
+ 
+     def get_id(self, version: int) -> str:
+-        return "L%sE" % self.data
++        return "L%sE" % (self.data + (self.udl if self.udl else ''))
+ 
+     def describe_signature(self, signode: TextElement, mode: str,
+                            env: "BuildEnvironment", symbol: "Symbol") -> None:
+@@ -839,10 +845,13 @@ class ASTNumberLiteral(ASTLiteral):
+ 
+ 
+ class ASTStringLiteral(ASTLiteral):
+-    def __init__(self, data: str) -> None:
++    def __init__(self, data: str, udl: str = None) -> None:
+         self.data = data
++        self.udl = udl
+ 
+     def _stringify(self, transform: StringifyTransform) -> str:
++        if self.udl:
++            return self.data + self.udl
+         return self.data
+ 
+     def get_id(self, version: int) -> str:
+@@ -856,9 +865,10 @@ class ASTStringLiteral(ASTLiteral):
+ 
+ 
+ class ASTCharLiteral(ASTLiteral):
+-    def __init__(self, prefix: str, data: str) -> None:
++    def __init__(self, prefix: str, data: str, udl: str = None) -> None:
+         self.prefix = prefix  # may be None when no prefix
+         self.data = data
++        self.udl = udl
+         assert prefix in _id_char_from_prefix
+         self.type = _id_char_from_prefix[prefix]
+         decoded = data.encode().decode('unicode-escape')
+@@ -869,9 +879,12 @@ class ASTCharLiteral(ASTLiteral):
+ 
+     def _stringify(self, transform: StringifyTransform) -> str:
+         if self.prefix is None:
+-            return "'" + self.data + "'"
++            res = "'" + self.data + "'"
+         else:
+-            return self.prefix + "'" + self.data + "'"
++            res = self.prefix + "'" + self.data + "'"
++        if self.udl:
++            res += self.udl
++        return res
+ 
+     def get_id(self, version: int) -> str:
+         return self.type + str(self.value)
+@@ -4650,7 +4663,7 @@ class DefinitionParser(BaseParser):
+         #  | string-literal
+         #  | boolean-literal -> "false" | "true"
+         #  | pointer-literal -> "nullptr"
+-        #  | user-defined-literal
++        #  | user-defined-literal -> literal ud-suffix
+         self.skip_ws()
+         if self.skip_word('nullptr'):
+             return ASTPointerLiteral()
+@@ -4664,25 +4677,39 @@ class DefinitionParser(BaseParser):
+             if self.match(regex):
+                 while self.current_char in 'uUlLfF':
+                     self.pos += 1
+-                return ASTNumberLiteral(self.definition[pos:self.pos])
++                posUDL = self.pos
++                if self.match(_udl_suffix_re):
++                    udl = self.matched_text
++                else:
++                    udl = None
++                return ASTNumberLiteral(self.definition[pos:posUDL], udl)
+ 
+         string = self._parse_string()
+         if string is not None:
+-            return ASTStringLiteral(string)
++            posUDL = self.pos
++            if self.match(_udl_suffix_re):
++                udl = self.matched_text
++            else:
++                udl = None
++            return ASTStringLiteral(string, udl)
+ 
+         # character-literal
+         if self.match(char_literal_re):
+             prefix = self.last_match.group(1)  # may be None when no prefix
+             data = self.last_match.group(2)
++            posUDL = self.pos
++            if self.match(_udl_suffix_re):
++                udl = self.matched_text
++            else:
++                udl = None
+             try:
+-                return ASTCharLiteral(prefix, data)
++                return ASTCharLiteral(prefix, data, udl)
+             except UnicodeDecodeError as e:
+                 self.fail("Can not handle character literal. Internal error was: %s" % e)
+             except UnsupportedMultiCharacterCharLiteral:
+                 self.fail("Can not handle character literal"
+                           " resulting in multiple decoded characters.")
+ 
+-        # TODO: user-defined lit
+         return None
+ 
+     def _parse_fold_or_paren_expression(self) -> ASTExpression:

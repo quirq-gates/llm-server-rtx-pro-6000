@@ -1,0 +1,93 @@
+diff --git a/sphinx/domains/python.py b/sphinx/domains/python.py
+index 000e2e8d3..af77eabfb 100644
+--- a/sphinx/domains/python.py
++++ b/sphinx/domains/python.py
+@@ -273,6 +273,12 @@ class PyXrefMixin:
+         result['refspecific'] = True
+         result['py:module'] = env.ref_context.get('py:module')
+         result['py:class'] = env.ref_context.get('py:class')
++        if rolename == 'obj' and result['py:class']:
++            # Variables documented on a class level (e.g. via :ivar: fields)
++            # must only link to the class-scoped variable of the same name,
++            # never to any other variable of the same name anywhere else in
++            # the project.
++            result['refonlyclass'] = True
+         if target.startswith(('.', '~')):
+             prefix, result['reftarget'] = target[0], target[1:]
+             if prefix == '.':
+@@ -1123,7 +1129,8 @@ class PythonDomain(Domain):
+                 self.modules[modname] = mod
+ 
+     def find_obj(self, env: BuildEnvironment, modname: str, classname: str,
+-                 name: str, type: str, searchmode: int = 0
++                 name: str, type: str, searchmode: int = 0,
++                 onlyclass: bool = False
+                  ) -> List[Tuple[str, ObjectEntry]]:
+         """Find a Python object for "name", perhaps using the given module
+         and/or classname.  Returns a list of (name, object entry) tuples.
+@@ -1144,22 +1151,30 @@ class PythonDomain(Domain):
+             else:
+                 objtypes = self.objtypes_for_role(type)
+             if objtypes is not None:
+-                if modname and classname:
+-                    fullname = modname + '.' + classname + '.' + name
+-                    if fullname in self.objects and self.objects[fullname].objtype in objtypes:
+-                        newname = fullname
+-                if not newname:
+-                    if modname and modname + '.' + name in self.objects and \
+-                       self.objects[modname + '.' + name].objtype in objtypes:
+-                        newname = modname + '.' + name
+-                    elif name in self.objects and self.objects[name].objtype in objtypes:
+-                        newname = name
+-                    else:
+-                        # "fuzzy" searching mode
+-                        searchname = '.' + name
+-                        matches = [(oname, self.objects[oname]) for oname in self.objects
+-                                   if oname.endswith(searchname) and
+-                                   self.objects[oname].objtype in objtypes]
++                if onlyclass:
++                    # Only resolve to the class-scoped object; never to any
++                    # other variable of the same name.
++                    if classname:
++                        fullname = (modname + '.' if modname else '') + classname + '.' + name
++                        if fullname in self.objects and self.objects[fullname].objtype in objtypes:
++                            newname = fullname
++                else:
++                    if modname and classname:
++                        fullname = modname + '.' + classname + '.' + name
++                        if fullname in self.objects and self.objects[fullname].objtype in objtypes:
++                            newname = fullname
++                    if not newname:
++                        if (modname and modname + '.' + name in self.objects
++                           and self.objects[modname + '.' + name].objtype in objtypes):
++                            newname = modname + '.' + name
++                        elif name in self.objects and self.objects[name].objtype in objtypes:
++                            newname = name
++                        else:
++                            # fuzzy searching mode
++                            searchname = '.' + name
++                            matches = [(oname, self.objects[oname]) for oname in self.objects
++                                       if oname.endswith(searchname) and
++                                       self.objects[oname].objtype in objtypes]
+         else:
+             # NOTE: searching for exact match, object type is not considered
+             if name in self.objects:
+@@ -1185,7 +1200,7 @@ class PythonDomain(Domain):
+         clsname = node.get('py:class')
+         searchmode = 1 if node.hasattr('refspecific') else 0
+         matches = self.find_obj(env, modname, clsname, target,
+-                                type, searchmode)
++                                type, searchmode, onlyclass=node.get('refonlyclass', False))
+ 
+         if not matches and type == 'attr':
+             # fallback to meth (for property)
+@@ -1212,7 +1227,8 @@ class PythonDomain(Domain):
+         results = []  # type: List[Tuple[str, Element]]
+ 
+         # always search in "refspecific" mode with the :any: role
+-        matches = self.find_obj(env, modname, clsname, target, None, 1)
++        matches = self.find_obj(env, modname, clsname, target, None, 1,
++                                onlyclass=node.get('refonlyclass', False))
+         for name, obj in matches:
+             if obj[2] == 'module':
+                 results.append(('py:mod',

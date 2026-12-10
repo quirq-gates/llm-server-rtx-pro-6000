@@ -1,0 +1,292 @@
+2026-12-10 01:11:43,482 - INFO - Creating container for django__django-11885...
+2026-12-10 01:11:43,553 - INFO - Container for django__django-11885 created: 1fa9357232d66f2b1a843023098fcbcca7d816e32df3269363cd3b63b91725b6
+2026-12-10 01:11:43,911 - INFO - Container for django__django-11885 started: 1fa9357232d66f2b1a843023098fcbcca7d816e32df3269363cd3b63b91725b6
+2026-12-10 01:11:43,911 - INFO - Intermediate patch for django__django-11885 written to logs/run_evaluation/20261209-230442/hosted_vllm__inkling-2-mini/django__django-11885/patch.diff, now applying to container...
+2026-12-10 01:11:43,988 - INFO - >>>>> Applied Patch:
+Checking patch django/db/models/deletion.py...
+Applied patch django/db/models/deletion.py cleanly.
+
+2026-12-10 01:11:44,591 - INFO - Git diff before:
+diff --git a/django/db/models/deletion.py b/django/db/models/deletion.py
+index ae82d26340..5540910b8e 100644
+--- a/django/db/models/deletion.py
++++ b/django/db/models/deletion.py
+@@ -159,18 +159,87 @@ class Collector:
+             )
+         )
+ 
+-    def get_del_batches(self, objs, field):
++    def get_del_batches(self, objs, field, num_conditions=1):
+         """
+         Return the objs in suitably sized batches for the used connection.
++
++        `num_conditions` is the number of conditions that may be combined into
++        a single fast-delete query when the fast-delete querysets are combined.
+         """
+         conn_batch_size = max(
+             connections[self.using].ops.bulk_batch_size([field.name], objs), 1)
++        if num_conditions > 1:
++            # A combined fast-delete query has one condition per relation, so
++            # keep the total number of parameters below the limit.
++            conn_batch_size = max(conn_batch_size // num_conditions, 1)
+         if len(objs) > conn_batch_size:
+             return [objs[i:i + conn_batch_size]
+                     for i in range(0, len(objs), conn_batch_size)]
+         else:
+             return [objs]
+ 
++    def can_merge_fast_deletes(self, qs1, qs2):
++        """
++        Return True if fast-delete querysets qs1 and qs2 can be combined into a
++        single DELETE query (they must target the same model, use only the base
++        table, and not rely on features that cannot be expressed as combined
++        WHERE clauses).
++        """
++        if qs1.model is not qs2.model:
++            return False
++        for qs in (qs1, qs2):
++            query = qs.query
++            if (
++                query.select
++                or query.select_related
++                or query.group_by
++                or query.distinct
++                or query.combinator
++                or query.values_select
++                or query.extra
++                or query.extra_select_mask
++                or query.extra_tables
++                or query.extra_order_by
++                or query.select_for_update
++                or query.subquery
++                or query.low_mark
++                or query.high_mark
++                or query.annotations
++                or query._filtered_relations
++            ):
++                return False
++            used = tuple(t for t in query.alias_map if query.alias_refcount[t])
++            if used != (query.model._meta.db_table,):
++                return False
++        return True
++
++    def combine_fast_delete_qs(self, qs1, qs2):
++        """
++        Combine two compatible fast-delete querysets into a single queryset by
++        OR-ing their WHERE clauses.
++        """
++        merged_query = qs1.query.clone()
++        merged_query.where.add(qs2.query.where.clone(), sql.OR)
++        return type(qs1)(
++            model=qs1.model,
++            query=merged_query,
++            using=qs1._db,
++            hints=qs1._hints,
++        )
++
++    def merge_fast_deletes(self, qs_list):
++        """
++        Combine the fast-delete querysets that target the same table into a
++        single query where possible.
++        """
++        merged_list = []
++        for qs in qs_list:
++            if merged_list and self.can_merge_fast_deletes(merged_list[-1], qs):
++                merged_list[-1] = self.combine_fast_delete_qs(merged_list[-1], qs)
++            else:
++                merged_list.append(qs)
++        return merged_list
++
+     def collect(self, objs, source=None, nullable=False, collect_related=True,
+                 source_attr=None, reverse_dependency=False, keep_parents=False):
+         """
+@@ -214,6 +283,7 @@ class Collector:
+         if collect_related:
+             if keep_parents:
+                 parents = set(model._meta.get_parent_list())
++            relations = []
+             for related in get_candidate_relations_to_delete(model._meta):
+                 # Preserve parent reverse relationships if keep_parents=True.
+                 if keep_parents and related.model in parents:
+@@ -221,11 +291,22 @@ class Collector:
+                 field = related.field
+                 if field.remote_field.on_delete == DO_NOTHING:
+                     continue
+-                batches = self.get_del_batches(new_objs, field)
+-                for batch in batches:
++                relations.append((related, field))
++            # Multiple relations can target the same related model (e.g. Entry's
++            # created_by and updated_by); the fast-delete queries for such
++            # relations will be combined into a single query. Compute the number
++            # of such conditions so the batches respect the parameter limit.
++            related_models = {}
++            for related, _ in relations:
++                related_models[related.related_model] = related_models.get(related.related_model, 0) + 1
++            num_conditions = max(related_models.values()) if related_models else 1
++            batches = self.get_del_batches(new_objs, relations[0][1], num_conditions) if relations else []
++            for batch in batches:
++                fast_deletes = {}
++                for related, field in relations:
+                     sub_objs = self.related_objects(related, batch)
+                     if self.can_fast_delete(sub_objs, from_field=field):
+-                        self.fast_deletes.append(sub_objs)
++                        fast_deletes.setdefault(related.related_model, []).append(sub_objs)
+                     else:
+                         related_model = related.related_model
+                         # Non-referenced fields can be deferred if no signal
+@@ -243,6 +324,8 @@ class Collector:
+                             sub_objs = sub_objs.only(*tuple(referenced_fields))
+                         if sub_objs:
+                             field.remote_field.on_delete(self, field, sub_objs, self.using)
++                for related_model, qs_list in fast_deletes.items():
++                    self.fast_deletes.extend(self.merge_fast_deletes(qs_list))
+             for field in model._meta.private_fields:
+                 if hasattr(field, 'bulk_related_objects'):
+                     # It's something like generic foreign key.
+2026-12-10 01:11:44,591 - INFO - Eval script for django__django-11885 written to logs/run_evaluation/20261209-230442/hosted_vllm__inkling-2-mini/django__django-11885/eval.sh; copying to container...
+2026-12-10 01:11:47,963 - INFO - Test runtime: 3.34 seconds
+2026-12-10 01:11:47,963 - INFO - Test output for django__django-11885 written to logs/run_evaluation/20261209-230442/hosted_vllm__inkling-2-mini/django__django-11885/test_output.txt
+2026-12-10 01:11:48,007 - INFO - Git diff after:
+diff --git a/django/db/models/deletion.py b/django/db/models/deletion.py
+index ae82d26340..5540910b8e 100644
+--- a/django/db/models/deletion.py
++++ b/django/db/models/deletion.py
+@@ -159,18 +159,87 @@ class Collector:
+             )
+         )
+ 
+-    def get_del_batches(self, objs, field):
++    def get_del_batches(self, objs, field, num_conditions=1):
+         """
+         Return the objs in suitably sized batches for the used connection.
++
++        `num_conditions` is the number of conditions that may be combined into
++        a single fast-delete query when the fast-delete querysets are combined.
+         """
+         conn_batch_size = max(
+             connections[self.using].ops.bulk_batch_size([field.name], objs), 1)
++        if num_conditions > 1:
++            # A combined fast-delete query has one condition per relation, so
++            # keep the total number of parameters below the limit.
++            conn_batch_size = max(conn_batch_size // num_conditions, 1)
+         if len(objs) > conn_batch_size:
+             return [objs[i:i + conn_batch_size]
+                     for i in range(0, len(objs), conn_batch_size)]
+         else:
+             return [objs]
+ 
++    def can_merge_fast_deletes(self, qs1, qs2):
++        """
++        Return True if fast-delete querysets qs1 and qs2 can be combined into a
++        single DELETE query (they must target the same model, use only the base
++        table, and not rely on features that cannot be expressed as combined
++        WHERE clauses).
++        """
++        if qs1.model is not qs2.model:
++            return False
++        for qs in (qs1, qs2):
++            query = qs.query
++            if (
++                query.select
++                or query.select_related
++                or query.group_by
++                or query.distinct
++                or query.combinator
++                or query.values_select
++                or query.extra
++                or query.extra_select_mask
++                or query.extra_tables
++                or query.extra_order_by
++                or query.select_for_update
++                or query.subquery
++                or query.low_mark
++                or query.high_mark
++                or query.annotations
++                or query._filtered_relations
++            ):
++                return False
++            used = tuple(t for t in query.alias_map if query.alias_refcount[t])
++            if used != (query.model._meta.db_table,):
++                return False
++        return True
++
++    def combine_fast_delete_qs(self, qs1, qs2):
++        """
++        Combine two compatible fast-delete querysets into a single queryset by
++        OR-ing their WHERE clauses.
++        """
++        merged_query = qs1.query.clone()
++        merged_query.where.add(qs2.query.where.clone(), sql.OR)
++        return type(qs1)(
++            model=qs1.model,
++            query=merged_query,
++            using=qs1._db,
++            hints=qs1._hints,
++        )
++
++    def merge_fast_deletes(self, qs_list):
++        """
++        Combine the fast-delete querysets that target the same table into a
++        single query where possible.
++        """
++        merged_list = []
++        for qs in qs_list:
++            if merged_list and self.can_merge_fast_deletes(merged_list[-1], qs):
++                merged_list[-1] = self.combine_fast_delete_qs(merged_list[-1], qs)
++            else:
++                merged_list.append(qs)
++        return merged_list
++
+     def collect(self, objs, source=None, nullable=False, collect_related=True,
+                 source_attr=None, reverse_dependency=False, keep_parents=False):
+         """
+@@ -214,6 +283,7 @@ class Collector:
+         if collect_related:
+             if keep_parents:
+                 parents = set(model._meta.get_parent_list())
++            relations = []
+             for related in get_candidate_relations_to_delete(model._meta):
+                 # Preserve parent reverse relationships if keep_parents=True.
+                 if keep_parents and related.model in parents:
+@@ -221,11 +291,22 @@ class Collector:
+                 field = related.field
+                 if field.remote_field.on_delete == DO_NOTHING:
+                     continue
+-                batches = self.get_del_batches(new_objs, field)
+-                for batch in batches:
++                relations.append((related, field))
++            # Multiple relations can target the same related model (e.g. Entry's
++            # created_by and updated_by); the fast-delete queries for such
++            # relations will be combined into a single query. Compute the number
++            # of such conditions so the batches respect the parameter limit.
++            related_models = {}
++            for related, _ in relations:
++                related_models[related.related_model] = related_models.get(related.related_model, 0) + 1
++            num_conditions = max(related_models.values()) if related_models else 1
++            batches = self.get_del_batches(new_objs, relations[0][1], num_conditions) if relations else []
++            for batch in batches:
++                fast_deletes = {}
++                for related, field in relations:
+                     sub_objs = self.related_objects(related, batch)
+                     if self.can_fast_delete(sub_objs, from_field=field):
+-                        self.fast_deletes.append(sub_objs)
++                        fast_deletes.setdefault(related.related_model, []).append(sub_objs)
+                     else:
+                         related_model = related.related_model
+                         # Non-referenced fields can be deferred if no signal
+@@ -243,6 +324,8 @@ class Collector:
+                             sub_objs = sub_objs.only(*tuple(referenced_fields))
+                         if sub_objs:
+                             field.remote_field.on_delete(self, field, sub_objs, self.using)
++                for related_model, qs_list in fast_deletes.items():
++                    self.fast_deletes.extend(self.merge_fast_deletes(qs_list))
+             for field in model._meta.private_fields:
+                 if hasattr(field, 'bulk_related_objects'):
+                     # It's something like generic foreign key.
+2026-12-10 01:11:48,007 - INFO - Grading answer for django__django-11885...
+2026-12-10 01:11:48,008 - INFO - report: {'django__django-11885': {'patch_is_None': False, 'patch_exists': True, 'patch_successfully_applied': True, 'resolved': True, 'infra_failure': False, 'tests_status': {'FAIL_TO_PASS': {'success': ['test_fast_delete_combined_relationships (delete.tests.FastDeleteTests)'], 'failure': []}, 'PASS_TO_PASS': {'success': ['test_fast_delete_empty_no_update_can_self_select (delete.tests.FastDeleteTests)', 'test_fast_delete_fk (delete.tests.FastDeleteTests)', 'test_fast_delete_inheritance (delete.tests.FastDeleteTests)', 'test_fast_delete_instance_set_pk_none (delete.tests.FastDeleteTests)', 'test_fast_delete_joined_qs (delete.tests.FastDeleteTests)', 'test_fast_delete_large_batch (delete.tests.FastDeleteTests)', 'test_fast_delete_m2m (delete.tests.FastDeleteTests)', 'test_fast_delete_qs (delete.tests.FastDeleteTests)', 'test_fast_delete_revm2m (delete.tests.FastDeleteTests)', 'test_auto (delete.tests.OnDeleteTests)', 'test_auto_nullable (delete.tests.OnDeleteTests)', 'test_cascade (delete.tests.OnDeleteTests)', 'test_cascade_from_child (delete.tests.OnDeleteTests)', 'test_cascade_from_parent (delete.tests.OnDeleteTests)', 'test_cascade_nullable (delete.tests.OnDeleteTests)', 'test_do_nothing (delete.tests.OnDeleteTests)', 'test_do_nothing_qscount (delete.tests.OnDeleteTests)', 'test_inheritance_cascade_down (delete.tests.OnDeleteTests)', 'test_inheritance_cascade_up (delete.tests.OnDeleteTests)', 'test_non_callable (delete.tests.OnDeleteTests)', 'test_o2o_setnull (delete.tests.OnDeleteTests)', 'test_protect (delete.tests.OnDeleteTests)', 'test_setdefault (delete.tests.OnDeleteTests)', 'test_setdefault_none (delete.tests.OnDeleteTests)', 'test_setnull (delete.tests.OnDeleteTests)', 'test_setnull_from_child (delete.tests.OnDeleteTests)', 'test_setnull_from_parent (delete.tests.OnDeleteTests)', 'test_setvalue (delete.tests.OnDeleteTests)', 'test_bulk (delete.tests.DeletionTests)', 'test_can_defer_constraint_checks (delete.tests.DeletionTests)', 'test_delete_with_keeping_parents (delete.tests.DeletionTests)', 'test_delete_with_keeping_parents_relationships (delete.tests.DeletionTests)', 'test_deletion_order (delete.tests.DeletionTests)', 'test_hidden_related (delete.tests.DeletionTests)', 'test_instance_update (delete.tests.DeletionTests)', 'test_large_delete (delete.tests.DeletionTests)', 'test_large_delete_related (delete.tests.DeletionTests)', 'test_m2m (delete.tests.DeletionTests)', 'test_model_delete_returns_num_rows (delete.tests.DeletionTests)', 'test_only_referenced_fields_selected (delete.tests.DeletionTests)', 'test_proxied_model_duplicate_queries (delete.tests.DeletionTests)', 'test_queryset_delete_returns_num_rows (delete.tests.DeletionTests)', 'test_relational_post_delete_signals_happen_before_parent_object (delete.tests.DeletionTests)'], 'failure': []}, 'FAIL_TO_FAIL': {'success': [], 'failure': []}, 'PASS_TO_FAIL': {'success': [], 'failure': []}}}}
+Result for django__django-11885: resolved: True
+2026-12-10 01:11:48,008 - INFO - Attempting to stop container sweb.eval.django__django-11885.20261209-230442...
+2026-12-10 01:12:03,762 - INFO - Container sweb.eval.django__django-11885.20261209-230442 stopped successfully.
+2026-12-10 01:12:03,762 - INFO - Attempting to remove container sweb.eval.django__django-11885.20261209-230442...
+2026-12-10 01:12:03,796 - INFO - Container sweb.eval.django__django-11885.20261209-230442 removed successfully.

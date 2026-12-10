@@ -1,0 +1,28 @@
+diff --git a/django/db/models/fields/__init__.py b/django/db/models/fields/__init__.py
+index ee45bb941e..beff077b6e 100755
+--- a/django/db/models/fields/__init__.py
++++ b/django/db/models/fields/__init__.py
+@@ -763,8 +763,21 @@ class Field(RegisterLookupMixin):
+             if not getattr(cls, self.attname, None):
+                 setattr(cls, self.attname, self.descriptor_class(self))
+         if self.choices is not None:
+-            setattr(cls, 'get_%s_display' % self.name,
+-                    partialmethod(cls._get_FIELD_display, field=self))
++            display_name = 'get_%s_display' % self.name
++            # Don't override a method with the same name that was defined on
++            # the class (or an ancestor) by the user, e.g. a custom
++            # get_FOO_display() method. The generated default method inherited
++            # from an abstract parent is excluded: it is bound to the parent's
++            # field instance and must be rebound for this field.
++            inherited = None
++            for klass in cls.__mro__:
++                candidate = klass.__dict__.get(display_name)
++                if candidate is not None:
++                    inherited = candidate
++                    break
++            if inherited is None or isinstance(inherited, partialmethod):
++                setattr(cls, display_name,
++                        partialmethod(cls._get_FIELD_display, field=self))
+ 
+     def get_filter_kwargs_for_object(self, obj):
+         """

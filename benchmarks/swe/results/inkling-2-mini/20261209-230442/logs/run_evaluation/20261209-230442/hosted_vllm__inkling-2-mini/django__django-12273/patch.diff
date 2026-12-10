@@ -1,0 +1,18 @@
+diff --git a/django/db/models/base.py b/django/db/models/base.py
+index 844c01e95e..85fb2871e7 100644
+--- a/django/db/models/base.py
++++ b/django/db/models/base.py
+@@ -803,9 +803,11 @@ class Model(metaclass=ModelBase):
+         meta = cls._meta
+         inserted = False
+         for parent, field in meta.parents.items():
+-            # Make sure the link fields are synced between parent and self.
++            # Make sure the link fields are synced between parent and self. This is only
++            # done for new objects; an existing object whose parent pk was reset to None
++            # must be treated as new and must not be synced back to the link field.
+             if (field and getattr(self, parent._meta.pk.attname) is None and
+-                    getattr(self, field.attname) is not None):
++                    getattr(self, field.attname) is not None and self._state.adding):
+                 setattr(self, parent._meta.pk.attname, getattr(self, field.attname))
+             parent_inserted = self._save_parents(cls=parent, using=using, update_fields=update_fields)
+             updated = self._save_table(

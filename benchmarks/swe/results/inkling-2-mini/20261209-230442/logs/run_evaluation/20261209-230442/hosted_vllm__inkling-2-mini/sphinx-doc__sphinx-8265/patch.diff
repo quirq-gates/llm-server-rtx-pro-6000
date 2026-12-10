@@ -1,0 +1,55 @@
+diff --git a/sphinx/util/inspect.py b/sphinx/util/inspect.py
+index 378174993..65979409e 100644
+--- a/sphinx/util/inspect.py
++++ b/sphinx/util/inspect.py
+@@ -606,6 +606,23 @@ def signature_from_str(signature: str) -> inspect.Signature:
+     return signature_from_ast(function)
+ 
+ 
++def _unparse_default(node: ast.AST) -> str:
++    """Unparse *node* which represents a default argument value.
++
++    Tuple literals are wrapped in parentheses so that the resulting string
++    is a valid Python expression (``(1, 1, 1)``, not ``1, 1, 1``).
++    """
++    if isinstance(node, ast.Tuple):
++        elements = [_unparse_default(e) for e in node.elts]
++        if not elements:
++            return "()"
++        if len(elements) == 1:
++            # a single element tuple is still a tuple if it has a trailing comma
++            return "(%s,)" % elements[0]
++        return "(%s)" % ", ".join(elements)
++    return ast_unparse(node)
++
++
+ def signature_from_ast(node: ast.FunctionDef) -> inspect.Signature:
+     """Create a Signature object from AST *node*."""
+     args = node.args
+@@ -626,7 +643,7 @@ def signature_from_ast(node: ast.FunctionDef) -> inspect.Signature:
+             if defaults[i] is Parameter.empty:
+                 default = Parameter.empty
+             else:
+-                default = ast_unparse(defaults[i])
++                default = _unparse_default(defaults[i])
+ 
+             annotation = ast_unparse(arg.annotation) or Parameter.empty
+             params.append(Parameter(arg.arg, Parameter.POSITIONAL_ONLY,
+@@ -636,7 +653,7 @@ def signature_from_ast(node: ast.FunctionDef) -> inspect.Signature:
+         if defaults[i + posonlyargs] is Parameter.empty:
+             default = Parameter.empty
+         else:
+-            default = ast_unparse(defaults[i + posonlyargs])
++            default = _unparse_default(defaults[i + posonlyargs])
+ 
+         annotation = ast_unparse(arg.annotation) or Parameter.empty
+         params.append(Parameter(arg.arg, Parameter.POSITIONAL_OR_KEYWORD,
+@@ -648,7 +665,7 @@ def signature_from_ast(node: ast.FunctionDef) -> inspect.Signature:
+                                 annotation=annotation))
+ 
+     for i, arg in enumerate(args.kwonlyargs):
+-        default = ast_unparse(args.kw_defaults[i]) or Parameter.empty
++        default = _unparse_default(args.kw_defaults[i]) or Parameter.empty
+         annotation = ast_unparse(arg.annotation) or Parameter.empty
+         params.append(Parameter(arg.arg, Parameter.KEYWORD_ONLY, default=default,
+                                 annotation=annotation))

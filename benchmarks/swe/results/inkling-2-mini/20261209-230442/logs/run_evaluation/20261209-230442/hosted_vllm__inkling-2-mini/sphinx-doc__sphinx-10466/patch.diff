@@ -1,0 +1,23 @@
+diff --git a/sphinx/builders/gettext.py b/sphinx/builders/gettext.py
+index e8bc547b7..b348ebada 100644
+--- a/sphinx/builders/gettext.py
++++ b/sphinx/builders/gettext.py
+@@ -32,8 +32,16 @@ class Message:
+     """An entry of translatable message."""
+     def __init__(self, text: str, locations: List[Tuple[str, int]], uuids: List[str]):
+         self.text = text
+-        self.locations = locations
+-        self.uuids = uuids
++        # Locations may be duplicated (e.g. a toctree message is added both
++        # from the toctree copies in ``env.tocs`` and from the resolved
++        # doctree). De-duplicated locations are kept in insertion order, with
++        # the last occurrence (e.g. the one resolved from the doctree) winning.
++        uuid_by_location: Dict[Tuple[str, int], str] = {}
++        for index, location in enumerate(locations):
++            uuid = uuids[index] if index < len(uuids) else ''
++            uuid_by_location[location] = uuid
++        self.locations = list(uuid_by_location)
++        self.uuids = list(uuid_by_location.values())
+ 
+ 
+ class Catalog:

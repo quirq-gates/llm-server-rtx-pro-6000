@@ -1,0 +1,142 @@
+2026-12-10 01:12:42,526 - INFO - Creating container for sphinx-doc__sphinx-9230...
+2026-12-10 01:12:42,579 - INFO - Container for sphinx-doc__sphinx-9230 created: 86d788744ac55da7c1510adcadc69da3b344e82021aa2d8bee6f036ff490eef4
+2026-12-10 01:12:42,877 - INFO - Container for sphinx-doc__sphinx-9230 started: 86d788744ac55da7c1510adcadc69da3b344e82021aa2d8bee6f036ff490eef4
+2026-12-10 01:12:42,877 - INFO - Intermediate patch for sphinx-doc__sphinx-9230 written to logs/run_evaluation/20261209-230442/hosted_vllm__inkling-2-mini/sphinx-doc__sphinx-9230/patch.diff, now applying to container...
+2026-12-10 01:12:42,945 - INFO - >>>>> Applied Patch:
+Checking patch sphinx/util/docfields.py...
+Applied patch sphinx/util/docfields.py cleanly.
+
+2026-12-10 01:12:43,091 - INFO - Git diff before:
+diff --git a/sphinx/util/docfields.py b/sphinx/util/docfields.py
+index 3a3367ebe..9336bd63c 100644
+--- a/sphinx/util/docfields.py
++++ b/sphinx/util/docfields.py
+@@ -9,7 +9,7 @@
+     :license: BSD, see LICENSE for details.
+ """
+ 
+-from typing import TYPE_CHECKING, Any, Dict, List, Tuple, Type, Union, cast
++from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Type, Union, cast
+ 
+ from docutils import nodes
+ from docutils.nodes import Node
+@@ -35,6 +35,32 @@ def _is_single_paragraph(node: nodes.field_body) -> bool:
+     return False
+ 
+ 
++def _split_typed_arg(arg) -> Optional[Tuple[str, str]]:
++    """Split a typed-field argument into (type, name).
++
++    The type may contain whitespace inside parentheses/brackets (e.g.
++    ``dict(str, str) opc_meta``), so the split point is the last whitespace
++    that is outside of such brackets; everything after it must be a single
++    name with no whitespace, everything before it is the type.
++    """
++    depth = 0
++    split_pos = -1
++    for i, ch in enumerate(arg):
++        if ch in '([{':
++            depth += 1
++        elif ch in ')]}':
++            depth -= 1
++        elif ch.isspace() and depth <= 0:
++            split_pos = i
++    if split_pos < 0:
++        return None
++    argtype = arg[:split_pos].strip()
++    argname = arg[split_pos + 1:].strip()
++    if not argtype or not argname or any(c.isspace() for c in argname):
++        return None
++    return argtype, argname
++
++
+ class Field:
+     """A doc field that is never grouped.  It can have an argument or not, the
+     argument can be linked using a specified *rolename*.  Field should be used
+@@ -297,11 +323,9 @@ class DocFieldTransformer:
+ 
+             # also support syntax like ``:param type name:``
+             if typedesc.is_typed:
+-                try:
+-                    argtype, argname = fieldarg.split(None, 1)
+-                except ValueError:
+-                    pass
+-                else:
++                parts = _split_typed_arg(fieldarg)
++                if parts is not None:
++                    argtype, argname = parts
+                     types.setdefault(typename, {})[argname] = \
+                         [nodes.Text(argtype)]
+                     fieldarg = argname
+2026-12-10 01:12:43,091 - INFO - Eval script for sphinx-doc__sphinx-9230 written to logs/run_evaluation/20261209-230442/hosted_vllm__inkling-2-mini/sphinx-doc__sphinx-9230/eval.sh; copying to container...
+2026-12-10 01:12:46,446 - INFO - Test runtime: 3.32 seconds
+2026-12-10 01:12:46,447 - INFO - Test output for sphinx-doc__sphinx-9230 written to logs/run_evaluation/20261209-230442/hosted_vllm__inkling-2-mini/sphinx-doc__sphinx-9230/test_output.txt
+2026-12-10 01:12:46,482 - INFO - Git diff after:
+diff --git a/sphinx/util/docfields.py b/sphinx/util/docfields.py
+index 3a3367ebe..9336bd63c 100644
+--- a/sphinx/util/docfields.py
++++ b/sphinx/util/docfields.py
+@@ -9,7 +9,7 @@
+     :license: BSD, see LICENSE for details.
+ """
+ 
+-from typing import TYPE_CHECKING, Any, Dict, List, Tuple, Type, Union, cast
++from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Type, Union, cast
+ 
+ from docutils import nodes
+ from docutils.nodes import Node
+@@ -35,6 +35,32 @@ def _is_single_paragraph(node: nodes.field_body) -> bool:
+     return False
+ 
+ 
++def _split_typed_arg(arg) -> Optional[Tuple[str, str]]:
++    """Split a typed-field argument into (type, name).
++
++    The type may contain whitespace inside parentheses/brackets (e.g.
++    ``dict(str, str) opc_meta``), so the split point is the last whitespace
++    that is outside of such brackets; everything after it must be a single
++    name with no whitespace, everything before it is the type.
++    """
++    depth = 0
++    split_pos = -1
++    for i, ch in enumerate(arg):
++        if ch in '([{':
++            depth += 1
++        elif ch in ')]}':
++            depth -= 1
++        elif ch.isspace() and depth <= 0:
++            split_pos = i
++    if split_pos < 0:
++        return None
++    argtype = arg[:split_pos].strip()
++    argname = arg[split_pos + 1:].strip()
++    if not argtype or not argname or any(c.isspace() for c in argname):
++        return None
++    return argtype, argname
++
++
+ class Field:
+     """A doc field that is never grouped.  It can have an argument or not, the
+     argument can be linked using a specified *rolename*.  Field should be used
+@@ -297,11 +323,9 @@ class DocFieldTransformer:
+ 
+             # also support syntax like ``:param type name:``
+             if typedesc.is_typed:
+-                try:
+-                    argtype, argname = fieldarg.split(None, 1)
+-                except ValueError:
+-                    pass
+-                else:
++                parts = _split_typed_arg(fieldarg)
++                if parts is not None:
++                    argtype, argname = parts
+                     types.setdefault(typename, {})[argname] = \
+                         [nodes.Text(argtype)]
+                     fieldarg = argname
+2026-12-10 01:12:46,482 - INFO - Grading answer for sphinx-doc__sphinx-9230...
+2026-12-10 01:12:46,485 - INFO - report: {'sphinx-doc__sphinx-9230': {'patch_is_None': False, 'patch_exists': True, 'patch_successfully_applied': True, 'resolved': True, 'infra_failure': False, 'tests_status': {'FAIL_TO_PASS': {'success': ['tests/test_domain_py.py::test_info_field_list'], 'failure': []}, 'PASS_TO_PASS': {'success': ['tests/test_domain_py.py::test_function_signatures', 'tests/test_domain_py.py::test_domain_py_xrefs', 'tests/test_domain_py.py::test_domain_py_xrefs_abbreviations', 'tests/test_domain_py.py::test_domain_py_objects', 'tests/test_domain_py.py::test_resolve_xref_for_properties', 'tests/test_domain_py.py::test_domain_py_find_obj', 'tests/test_domain_py.py::test_domain_py_canonical', 'tests/test_domain_py.py::test_get_full_qualified_name', 'tests/test_domain_py.py::test_parse_annotation', 'tests/test_domain_py.py::test_pyfunction_signature', 'tests/test_domain_py.py::test_pyfunction_signature_full', 'tests/test_domain_py.py::test_pyfunction_signature_full_py38', 'tests/test_domain_py.py::test_pyfunction_with_number_literals', 'tests/test_domain_py.py::test_pyfunction_with_union_type_operator', 'tests/test_domain_py.py::test_optional_pyfunction_signature', 'tests/test_domain_py.py::test_pyexception_signature', 'tests/test_domain_py.py::test_exceptions_module_is_ignored', 'tests/test_domain_py.py::test_pydata_signature', 'tests/test_domain_py.py::test_pydata_signature_old', 'tests/test_domain_py.py::test_pydata_with_union_type_operator', 'tests/test_domain_py.py::test_pyobject_prefix', 'tests/test_domain_py.py::test_pydata', 'tests/test_domain_py.py::test_pyfunction', 'tests/test_domain_py.py::test_pyclass_options', 'tests/test_domain_py.py::test_pymethod_options', 'tests/test_domain_py.py::test_pyclassmethod', 'tests/test_domain_py.py::test_pystaticmethod', 'tests/test_domain_py.py::test_pyattribute', 'tests/test_domain_py.py::test_pyproperty', 'tests/test_domain_py.py::test_pydecorator_signature', 'tests/test_domain_py.py::test_pydecoratormethod_signature', 'tests/test_domain_py.py::test_canonical', 'tests/test_domain_py.py::test_canonical_definition_overrides', 'tests/test_domain_py.py::test_canonical_definition_skip', 'tests/test_domain_py.py::test_canonical_duplicated', 'tests/test_domain_py.py::test_info_field_list_var', 'tests/test_domain_py.py::test_module_index', 'tests/test_domain_py.py::test_module_index_submodule', 'tests/test_domain_py.py::test_module_index_not_collapsed', 'tests/test_domain_py.py::test_modindex_common_prefix', 'tests/test_domain_py.py::test_noindexentry', 'tests/test_domain_py.py::test_python_python_use_unqualified_type_names', 'tests/test_domain_py.py::test_python_python_use_unqualified_type_names_disabled', 'tests/test_domain_py.py::test_warn_missing_reference'], 'failure': []}, 'FAIL_TO_FAIL': {'success': [], 'failure': []}, 'PASS_TO_FAIL': {'success': [], 'failure': []}}}}
+Result for sphinx-doc__sphinx-9230: resolved: True
+2026-12-10 01:12:46,485 - INFO - Attempting to stop container sweb.eval.sphinx-doc__sphinx-9230.20261209-230442...
+2026-12-10 01:13:01,756 - INFO - Container sweb.eval.sphinx-doc__sphinx-9230.20261209-230442 stopped successfully.
+2026-12-10 01:13:01,756 - INFO - Attempting to remove container sweb.eval.sphinx-doc__sphinx-9230.20261209-230442...
+2026-12-10 01:13:01,785 - INFO - Container sweb.eval.sphinx-doc__sphinx-9230.20261209-230442 removed successfully.
