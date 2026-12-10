@@ -1,0 +1,41 @@
+diff --git a/django/db/models/fields/__init__.py b/django/db/models/fields/__init__.py
+index d610dc86f0..c315d5f699 100755
+--- a/django/db/models/fields/__init__.py
++++ b/django/db/models/fields/__init__.py
+@@ -2,6 +2,7 @@ import collections.abc
+ import copy
+ import datetime
+ import decimal
++import enum
+ import operator
+ import uuid
+ import warnings
+@@ -27,6 +28,10 @@ from django.utils.itercompat import is_iterable
+ from django.utils.text import capfirst
+ from django.utils.translation import gettext_lazy as _
+ 
++def is_enum_instance(value):
++    """Check if a value is an enum instance."""
++    return isinstance(value, enum.Enum)
++
+ __all__ = [
+     'AutoField', 'BLANK_CHOICE_DASH', 'BigAutoField', 'BigIntegerField',
+     'BinaryField', 'BooleanField', 'CharField', 'CommaSeparatedIntegerField',
+@@ -1010,6 +1015,8 @@ class CharField(Field):
+     def to_python(self, value):
+         if isinstance(value, str) or value is None:
+             return value
++        if is_enum_instance(value):
++            return value.value
+         return str(value)
+ 
+     def get_prep_value(self, value):
+@@ -1769,6 +1776,8 @@ class IntegerField(Field):
+     def to_python(self, value):
+         if value is None:
+             return value
++        if is_enum_instance(value):
++            value = value.value
+         try:
+             return int(value)
+         except (TypeError, ValueError):

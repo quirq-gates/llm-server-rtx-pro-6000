@@ -1,0 +1,103 @@
+diff --git a/sphinx/builders/linkcheck.py b/sphinx/builders/linkcheck.py
+index dd5317087..839e08eb4 100644
+--- a/sphinx/builders/linkcheck.py
++++ b/sphinx/builders/linkcheck.py
+@@ -213,7 +213,16 @@ class CheckExternalLinksBuilder(Builder):
+             if len(uri) == 0 or uri.startswith(('#', 'mailto:', 'ftp:')):
+                 return 'unchecked', '', 0
+             elif not uri.startswith(('http:', 'https:')):
+-                return 'local', '', 0
++                # Check if this is a local document reference
++                # Skip file:// and other custom URI schemes for now
++                if uri.startswith('file:') or '://' in uri:
++                    return 'local', '', 0
++
++                docname = self.resolve_local_uri(uri, docname)
++                if docname is None:
++                    return 'broken', 'local document not found', 0
++                else:
++                    return 'working', '', 0
+             elif uri in self.good:
+                 return 'working', 'old', 0
+             elif uri in self.broken:
+@@ -237,8 +246,78 @@ class CheckExternalLinksBuilder(Builder):
+             elif status == "redirected":
+                 self.redirected[uri] = (info, code)
+ 
+-            return (status, info, code)
+-
++    
++        def resolve_local_uri(self, uri: str, fromdocname: str) -> str:
++            """Resolve a local URI to a document name.
++
++            Returns the document name if found, None otherwise.
++            """
++            # Handle different URI formats
++            # 1. Simple document name (e.g., "doesntexist")
++            # 2. Relative path (e.g., "../otherdoc")
++            # 3. Absolute path (e.g., "/full/path")
++
++            # Try direct match first
++            if uri in self.env.found_docs:
++                return uri
++
++            # Try to resolve relative to the current document
++            # Remove any fragment identifiers
++            uri_path = uri.split('#')[0]
++
++            # Handle absolute paths (starting with /)
++            if uri_path.startswith('/'):
++                # Remove leading slash and try to find the document
++                docname = uri_path[1:]
++                if docname in self.env.found_docs:
++                    return docname
++                return None
++
++            # Handle relative paths
++            # Split the fromdocname to get the directory
++            from_path = fromdocname.split('/')
++            if len(from_path) > 1:
++                from_dir = '/'.join(from_path[:-1])
++            else:
++                from_dir = ''
++
++            # Try to resolve relative path
++            resolved = self._resolve_relative_uri(uri_path, from_dir)
++            if resolved in self.env.found_docs:
++                return resolved
++
++            return None
++
++        def _resolve_relative_uri(self, uri: str, from_dir: str) -> str:
++            """Resolve a relative URI path."""
++            if uri.startswith('../'):
++                # Go up one or more directories
++                parts = uri.split('/')
++                current_dir = from_dir.split('/') if from_dir else []
++
++                # Remove .. segments and corresponding directory levels
++                for part in parts:
++                    if part == '..':
++                        if current_dir:
++                            current_dir.pop()
++                    elif part == '.':
++                        continue
++                    else:
++                        current_dir.append(part)
++
++                return '/'.join(current_dir)
++            elif uri.startswith('./'):
++                # Current directory
++                if from_dir:
++                    return from_dir + '/' + uri[2:]
++                else:
++                    return uri[2:]
++            else:
++                # Simple name or relative path without ./ or ../
++                if from_dir:
++                    return from_dir + '/' + uri
++                else:
++                    return uri
+         while True:
+             uri, docname, lineno = self.wqueue.get()
+             if uri is None:

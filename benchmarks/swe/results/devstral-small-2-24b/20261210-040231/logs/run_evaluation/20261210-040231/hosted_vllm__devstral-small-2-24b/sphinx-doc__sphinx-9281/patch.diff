@@ -1,0 +1,50 @@
+diff --git a/sphinx/util/inspect.py b/sphinx/util/inspect.py
+index a415a7074..3c528eaf9 100644
+--- a/sphinx/util/inspect.py
++++ b/sphinx/util/inspect.py
+@@ -432,6 +432,9 @@ def safe_getattr(obj: Any, name: str, *defargs: Any) -> Any:
+ 
+ def object_description(object: Any) -> str:
+     """A repr() implementation that returns text safe to use in reST context."""
++    # Handle Enum values specially to avoid ugly <Enum.Value: 1> format
++    if isinstance(object, enum.Enum):
++        return str(object)
+     if isinstance(object, dict):
+         try:
+             sorted_keys = sorted(object)
+diff --git a/tests/test_util_inspect.py b/tests/test_util_inspect.py
+index de4ad9236..9f2c6920d 100644
+--- a/tests/test_util_inspect.py
++++ b/tests/test_util_inspect.py
+@@ -502,6 +502,31 @@ def test_frozenset_sorting_fallback():
+     assert description in ("frozenset({1, None})", "frozenset({None, 1})")
+ 
+ 
++def test_enum_description():
++    import enum
++
++    class MyEnum(enum.Enum):
++        ValueA = 10
++        ValueB = 20
++
++    class MyIntEnum(enum.IntEnum):
++        ValueX = 100
++        ValueY = 200
++
++    # Test regular Enum - should use str() instead of repr()
++    value = MyEnum.ValueA
++    description = inspect.object_description(value)
++    assert description == "MyEnum.ValueA"
++
++    # Test IntEnum - str() returns the integer value
++    value = MyIntEnum.ValueX
++    description = inspect.object_description(value)
++    assert description == "100"
++
++    # Test that the fix doesn't break regular objects
++    assert inspect.object_description("test") == "'test' "
++    assert inspect.object_description(42) == "42"
++    assert inspect.object_description([1, 2, 3]) == "[1, 2, 3]"
+ def test_dict_customtype():
+     class CustomType:
+         def __init__(self, value):

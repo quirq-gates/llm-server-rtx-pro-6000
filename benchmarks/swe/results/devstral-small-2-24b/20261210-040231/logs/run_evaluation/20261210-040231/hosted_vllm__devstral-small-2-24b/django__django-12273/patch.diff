@@ -1,0 +1,45 @@
+diff --git a/django/db/models/base.py b/django/db/models/base.py
+index 844c01e95e..0004417f0b 100644
+--- a/django/db/models/base.py
++++ b/django/db/models/base.py
+@@ -393,6 +393,8 @@ class ModelStateFieldsCacheDescriptor:
+ class ModelState:
+     """Store model instance state."""
+     db = None
++    # Store the original PK value before it is changed to None
++    original_pk = None
+     # If true, uniqueness validation checks will consider this a new, unsaved
+     # object. Necessary for correct validation of new instances of objects with
+     # explicit (non-auto) PKs. This impacts validation only; it has no effect
+@@ -414,6 +416,10 @@ class Model(metaclass=ModelBase):
+ 
+         # Set up the storage for instance state
+         self._state = ModelState()
++        # Store the original PK value if it's set
++        if opts.pk and hasattr(self, opts.pk.attname):
++            original_pk_val = getattr(self, opts.pk.attname)
++            self._state.original_pk = original_pk_val
+ 
+         # There is a rather weird disparity here; if kwargs, it's set, then args
+         # overrides it. It should be one or the other; don't duplicate the work
+@@ -841,8 +847,18 @@ class Model(metaclass=ModelBase):
+ 
+         pk_val = self._get_pk_val(meta)
+         if pk_val is None:
+-            pk_val = meta.pk.get_pk_value_on_save(self)
+-            setattr(self, meta.pk.attname, pk_val)
++            # If the object was previously saved and the PK was explicitly set to None,
++            # use the original PK value to update the existing object
++            if not self._state.adding and self._state.original_pk is not None:
++                pk_val = self._state.original_pk
++                setattr(self, meta.pk.attname, pk_val)
++            else:
++                # Generate a new PK for a new object
++                pk_val = meta.pk.get_pk_value_on_save(self)
++                setattr(self, meta.pk.attname, pk_val)
++        else:
++            # Update the original_pk to track changes
++            self._state.original_pk = pk_val
+         pk_set = pk_val is not None
+         if not pk_set and (force_update or update_fields):
+             raise ValueError("Cannot force an update in save() with no primary key.")

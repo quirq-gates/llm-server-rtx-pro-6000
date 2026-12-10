@@ -1,0 +1,79 @@
+diff --git a/django/db/backends/base/schema.py b/django/db/backends/base/schema.py
+index 61f88401ab..1f521cfc5c 100755
+--- a/django/db/backends/base/schema.py
++++ b/django/db/backends/base/schema.py
+@@ -393,7 +393,7 @@ class BaseDatabaseSchemaEditor:
+         news = {tuple(fields) for fields in new_index_together}
+         # Deleted indexes
+         for fields in olds.difference(news):
+-            self._delete_composed_index(model, fields, {'index': True}, self.sql_delete_index)
++            self._delete_composed_index(model, fields, {'index': True, 'unique': False}, self.sql_delete_index)
+         # Created indexes
+         for field_names in news.difference(olds):
+             fields = [model._meta.get_field(field) for field in field_names]
+diff --git a/tests/schema/models.py b/tests/schema/models.py
+index 6d4465807a..a2925c98c8 100755
+--- a/tests/schema/models.py
++++ b/tests/schema/models.py
+@@ -232,3 +232,12 @@ class Node(models.Model):
+ 
+     class Meta:
+         apps = new_apps
++
++class AuthorWithBothUniqueAndIndex(models.Model):
++    name = models.CharField(max_length=255)
++    birthday = models.DateField()
++
++    class Meta:
++        apps = new_apps
++        unique_together = [['name', 'birthday']]
++        index_together = [['name', 'birthday']]
+diff --git a/tests/schema/tests.py b/tests/schema/tests.py
+index 9aa1e239ac..ecb2f22379 100755
+--- a/tests/schema/tests.py
++++ b/tests/schema/tests.py
+@@ -2245,6 +2245,44 @@ class SchemaTests(TransactionTestCase):
+             AuthorWithIndexedNameAndBirthday._meta.indexes = []
+             editor.remove_index(AuthorWithIndexedNameAndBirthday, index)
+ 
++
++    @isolate_apps('schema')
++    def test_index_together_with_unique_together(self):
++        """
++        Tests removing and adding index_together when unique_together exists
++        on the same fields. This is a regression test for the issue where
++        deleting index_together would fail if unique_together existed on the
++        same fields.
++        """
++        with connection.schema_editor() as editor:
++            editor.create_model(AuthorWithBothUniqueAndIndex)
++        # Ensure both constraints exist
++        constraints = self.get_constraints(AuthorWithBothUniqueAndIndex._meta.db_table)
++        index_constraints = [
++            name for name, details in constraints.items()
++            if details['columns'] == ['name', 'birthday'] and details['index']
++        ]
++        self.assertEqual(len(index_constraints), 2)  # One unique, one regular index
++        # Remove index_together (should only remove the regular index, not the unique constraint)
++        with connection.schema_editor() as editor:
++            editor.alter_index_together(AuthorWithBothUniqueAndIndex, AuthorWithBothUniqueAndIndex._meta.index_together, [])
++        # Ensure only the unique constraint remains
++        constraints = self.get_constraints(AuthorWithBothUniqueAndIndex._meta.db_table)
++        index_constraints = [
++            name for name, details in constraints.items()
++            if details['columns'] == ['name', 'birthday'] and details['index'] and details['unique']
++        ]
++        self.assertEqual(len(index_constraints), 1)  # Only the unique constraint should remain
++        # Re-add index_together
++        with connection.schema_editor() as editor:
++            editor.alter_index_together(AuthorWithBothUniqueAndIndex, [], AuthorWithBothUniqueAndIndex._meta.index_together)
++        # Ensure both constraints exist again
++        constraints = self.get_constraints(AuthorWithBothUniqueAndIndex._meta.db_table)
++        index_constraints = [
++            name for name, details in constraints.items()
++            if details['columns'] == ['name', 'birthday'] and details['index']
++        ]
++        self.assertEqual(len(index_constraints), 2)  # Both should exist again
+     @isolate_apps('schema')
+     def test_db_table(self):
+         """

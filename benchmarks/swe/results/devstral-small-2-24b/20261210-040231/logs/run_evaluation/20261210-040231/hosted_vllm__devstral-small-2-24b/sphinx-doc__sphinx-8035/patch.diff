@@ -1,0 +1,93 @@
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index 8c3509c3b..abafe5168 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -108,6 +108,22 @@ def member_order_option(arg: Any) -> Optional[str]:
+ SUPPRESS = object()
+ 
+ 
++def private_members_option(arg: Any) -> Union[object, bool, List[str]]:
++    """Used to convert the :private-members: option to auto directives.
++
++    If arg is None or True, return ALL (all private members).
++    If arg is False, return False (no private members).
++    If arg is a string, parse it as a comma-separated list of member names.
++    If arg is already a list, return it as-is.
++    """
++    if arg is None or arg is True:
++        return ALL
++    elif arg is False:
++        return False
++    elif isinstance(arg, list):
++        return arg
++    return [x.strip() for x in arg.split(",") if x.strip()]
++
+ def annotation_option(arg: Any) -> Any:
+     if arg is None:
+         # suppress showing the representation of the object
+@@ -556,6 +572,29 @@ class Documenter:
+             return False, [(m.name, m.value) for m in members.values()
+                            if m.directly_defined]
+ 
++        def _should_include_private_member(self, membername: str, has_doc: bool) -> bool:
++            """Check if a private member should be included based on private_members option.
++
++            Returns True if the member should be included, False otherwise.
++            """
++            private_members = self.options.private_members
++
++            if private_members is ALL or private_members is None:
++                # Include all private members
++                return has_doc or self.options.undoc_members
++            elif private_members is False:
++                # Exclude all private members
++                return False
++            elif private_members is True:
++                # Legacy behavior: include all private members
++                return has_doc or self.options.undoc_members
++            elif isinstance(private_members, list):
++                # Include only specific private members
++                return membername in private_members
++            else:
++                # Default: exclude private members
++                return False
++
+     def filter_members(self, members: List[Tuple[str, Any]], want_all: bool
+                        ) -> List[Tuple[str, Any, bool]]:
+         """Filter the given member list.
+@@ -649,15 +688,14 @@ class Documenter:
+             elif (namespace, membername) in attr_docs:
+                 if want_all and isprivate:
+                     # ignore members whose name starts with _ by default
+-                    keep = self.options.private_members
++                    keep = self._should_include_private_member(membername, has_doc)
+                 else:
+                     # keep documented attributes
+                     keep = True
+                 isattr = True
+             elif want_all and isprivate:
+                 # ignore members whose name starts with _ by default
+-                keep = self.options.private_members and \
+-                    (has_doc or self.options.undoc_members)
++                keep = self._should_include_private_member(membername, has_doc)
+             else:
+                 if self.options.members is ALL and is_filtered_inherited_member(membername):
+                     keep = False
+@@ -859,7 +897,7 @@ class ModuleDocumenter(Documenter):
+         'show-inheritance': bool_option, 'synopsis': identity,
+         'platform': identity, 'deprecated': bool_option,
+         'member-order': member_order_option, 'exclude-members': members_set_option,
+-        'private-members': bool_option, 'special-members': members_option,
++        'private-members': private_members_option, 'special-members': members_option,
+         'imported-members': bool_option, 'ignore-module-all': bool_option
+     }  # type: Dict[str, Callable]
+ 
+@@ -1279,7 +1317,7 @@ class ClassDocumenter(DocstringSignatureMixin, ModuleLevelDocumenter):  # type:
+         'noindex': bool_option, 'inherited-members': inherited_members_option,
+         'show-inheritance': bool_option, 'member-order': member_order_option,
+         'exclude-members': members_set_option,
+-        'private-members': bool_option, 'special-members': members_option,
++        'private-members': private_members_option, 'special-members': members_option,
+     }  # type: Dict[str, Callable]
+ 
+     _signature_class = None  # type: Any

@@ -1,0 +1,35 @@
+diff --git a/sphinx/domains/python.py b/sphinx/domains/python.py
+index 000e2e8d3..9195eee0b 100644
+--- a/sphinx/domains/python.py
++++ b/sphinx/domains/python.py
+@@ -1157,9 +1157,27 @@ class PythonDomain(Domain):
+                     else:
+                         # "fuzzy" searching mode
+                         searchname = '.' + name
+-                        matches = [(oname, self.objects[oname]) for oname in self.objects
+-                                   if oname.endswith(searchname) and
+-                                   self.objects[oname].objtype in objtypes]
++                        # When we have a class context, prioritize matches in that class
++                        if modname and classname:
++                            class_searchname = modname + '.' + classname + '.' + name
++                            class_matches = [(oname, self.objects[oname]) for oname in self.objects
++                                            if oname == class_searchname and
++                                            self.objects[oname].objtype in objtypes]
++                            if class_matches:
++                                matches = class_matches
++                            else:
++                                # Fall back to broader fuzzy search, but filter to avoid
++                                # matching attributes from different classes
++                                matches = [(oname, self.objects[oname]) for oname in self.objects
++                                           if oname.endswith(searchname) and
++                                           self.objects[oname].objtype in objtypes and
++                                           # Only match attributes from the same class
++                                           (oname.count('.') == 1 and oname.split('.')[0] == classname or
++                                            oname.count('.') == 2 and oname.split('.')[1] == classname)]
++                        else:
++                            matches = [(oname, self.objects[oname]) for oname in self.objects
++                                       if oname.endswith(searchname) and
++                                       self.objects[oname].objtype in objtypes]
+         else:
+             # NOTE: searching for exact match, object type is not considered
+             if name in self.objects:

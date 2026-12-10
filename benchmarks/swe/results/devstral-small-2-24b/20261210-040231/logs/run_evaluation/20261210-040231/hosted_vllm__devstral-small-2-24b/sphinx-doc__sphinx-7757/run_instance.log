@@ -1,0 +1,104 @@
+2026-12-10 07:06:21,444 - INFO - Creating container for sphinx-doc__sphinx-7757...
+2026-12-10 07:06:21,503 - INFO - Container for sphinx-doc__sphinx-7757 created: 4ecf66f07bcc2762eef5b34c13ed15f7e295358d671bfb3bc210f1c484848299
+2026-12-10 07:06:21,769 - INFO - Container for sphinx-doc__sphinx-7757 started: 4ecf66f07bcc2762eef5b34c13ed15f7e295358d671bfb3bc210f1c484848299
+2026-12-10 07:06:21,769 - INFO - Intermediate patch for sphinx-doc__sphinx-7757 written to logs/run_evaluation/20261210-040231/hosted_vllm__devstral-small-2-24b/sphinx-doc__sphinx-7757/patch.diff, now applying to container...
+2026-12-10 07:06:21,837 - INFO - >>>>> Applied Patch:
+Checking patch sphinx/util/inspect.py...
+Applied patch sphinx/util/inspect.py cleanly.
+
+2026-12-10 07:06:23,821 - INFO - Git diff before:
+diff --git a/sphinx/util/inspect.py b/sphinx/util/inspect.py
+index 15f0d66e2..12118ca53 100644
+--- a/sphinx/util/inspect.py
++++ b/sphinx/util/inspect.py
+@@ -520,21 +520,27 @@ def signature_from_str(signature: str) -> inspect.Signature:
+     args = definition.args
+     params = []
+ 
++    # Collect all arguments in order
++    all_args = []
+     if hasattr(args, "posonlyargs"):
+-        for arg in args.posonlyargs:  # type: ignore
+-            annotation = ast_unparse(arg.annotation) or Parameter.empty
+-            params.append(Parameter(arg.arg, Parameter.POSITIONAL_ONLY,
+-                                    annotation=annotation))
+-
+-    for i, arg in enumerate(args.args):
+-        if len(args.args) - i <= len(args.defaults):
+-            default = ast_unparse(args.defaults[-len(args.args) + i])
++        all_args.extend(args.posonlyargs)
++    all_args.extend(args.args)
++
++    # Assign defaults to the last len(defaults) arguments (same logic as original code)
++    num_defaults = len(args.defaults)
++    for i, arg in enumerate(all_args):
++        if i >= len(all_args) - num_defaults:
++            default = ast_unparse(args.defaults[i - (len(all_args) - num_defaults)]) or Parameter.empty
+         else:
+             default = Parameter.empty
+ 
+         annotation = ast_unparse(arg.annotation) or Parameter.empty
+-        params.append(Parameter(arg.arg, Parameter.POSITIONAL_OR_KEYWORD,
+-                                default=default, annotation=annotation))
++        if arg in args.posonlyargs:
++            params.append(Parameter(arg.arg, Parameter.POSITIONAL_ONLY,
++                                    default=default, annotation=annotation))
++        else:
++            params.append(Parameter(arg.arg, Parameter.POSITIONAL_OR_KEYWORD,
++                                    default=default, annotation=annotation))
+ 
+     if args.vararg:
+         annotation = ast_unparse(args.vararg.annotation) or Parameter.empty
+2026-12-10 07:06:23,822 - INFO - Eval script for sphinx-doc__sphinx-7757 written to logs/run_evaluation/20261210-040231/hosted_vllm__devstral-small-2-24b/sphinx-doc__sphinx-7757/eval.sh; copying to container...
+2026-12-10 07:06:26,844 - INFO - Test runtime: 2.99 seconds
+2026-12-10 07:06:26,844 - INFO - Test output for sphinx-doc__sphinx-7757 written to logs/run_evaluation/20261210-040231/hosted_vllm__devstral-small-2-24b/sphinx-doc__sphinx-7757/test_output.txt
+2026-12-10 07:06:26,878 - INFO - Git diff after:
+diff --git a/sphinx/util/inspect.py b/sphinx/util/inspect.py
+index 15f0d66e2..12118ca53 100644
+--- a/sphinx/util/inspect.py
++++ b/sphinx/util/inspect.py
+@@ -520,21 +520,27 @@ def signature_from_str(signature: str) -> inspect.Signature:
+     args = definition.args
+     params = []
+ 
++    # Collect all arguments in order
++    all_args = []
+     if hasattr(args, "posonlyargs"):
+-        for arg in args.posonlyargs:  # type: ignore
+-            annotation = ast_unparse(arg.annotation) or Parameter.empty
+-            params.append(Parameter(arg.arg, Parameter.POSITIONAL_ONLY,
+-                                    annotation=annotation))
+-
+-    for i, arg in enumerate(args.args):
+-        if len(args.args) - i <= len(args.defaults):
+-            default = ast_unparse(args.defaults[-len(args.args) + i])
++        all_args.extend(args.posonlyargs)
++    all_args.extend(args.args)
++
++    # Assign defaults to the last len(defaults) arguments (same logic as original code)
++    num_defaults = len(args.defaults)
++    for i, arg in enumerate(all_args):
++        if i >= len(all_args) - num_defaults:
++            default = ast_unparse(args.defaults[i - (len(all_args) - num_defaults)]) or Parameter.empty
+         else:
+             default = Parameter.empty
+ 
+         annotation = ast_unparse(arg.annotation) or Parameter.empty
+-        params.append(Parameter(arg.arg, Parameter.POSITIONAL_OR_KEYWORD,
+-                                default=default, annotation=annotation))
++        if arg in args.posonlyargs:
++            params.append(Parameter(arg.arg, Parameter.POSITIONAL_ONLY,
++                                    default=default, annotation=annotation))
++        else:
++            params.append(Parameter(arg.arg, Parameter.POSITIONAL_OR_KEYWORD,
++                                    default=default, annotation=annotation))
+ 
+     if args.vararg:
+         annotation = ast_unparse(args.vararg.annotation) or Parameter.empty
+2026-12-10 07:06:26,878 - INFO - Grading answer for sphinx-doc__sphinx-7757...
+2026-12-10 07:06:26,879 - INFO - report: {'sphinx-doc__sphinx-7757': {'patch_is_None': False, 'patch_exists': True, 'patch_successfully_applied': True, 'resolved': True, 'infra_failure': False, 'tests_status': {'FAIL_TO_PASS': {'success': ['tests/test_util_inspect.py::test_signature_from_str_positionaly_only_args'], 'failure': []}, 'PASS_TO_PASS': {'success': ['tests/test_util_inspect.py::test_signature', 'tests/test_util_inspect.py::test_signature_partial', 'tests/test_util_inspect.py::test_signature_methods', 'tests/test_util_inspect.py::test_signature_partialmethod', 'tests/test_util_inspect.py::test_signature_annotations', 'tests/test_util_inspect.py::test_signature_annotations_py38', 'tests/test_util_inspect.py::test_signature_from_str_basic', 'tests/test_util_inspect.py::test_signature_from_str_default_values', 'tests/test_util_inspect.py::test_signature_from_str_annotations', 'tests/test_util_inspect.py::test_signature_from_str_complex_annotations', 'tests/test_util_inspect.py::test_signature_from_str_kwonly_args', 'tests/test_util_inspect.py::test_signature_from_str_invalid', 'tests/test_util_inspect.py::test_safe_getattr_with_default', 'tests/test_util_inspect.py::test_safe_getattr_with_exception', 'tests/test_util_inspect.py::test_safe_getattr_with_property_exception', 'tests/test_util_inspect.py::test_safe_getattr_with___dict___override', 'tests/test_util_inspect.py::test_dictionary_sorting', 'tests/test_util_inspect.py::test_set_sorting', 'tests/test_util_inspect.py::test_set_sorting_fallback', 'tests/test_util_inspect.py::test_frozenset_sorting', 'tests/test_util_inspect.py::test_frozenset_sorting_fallback', 'tests/test_util_inspect.py::test_dict_customtype', 'tests/test_util_inspect.py::test_isclassmethod', 'tests/test_util_inspect.py::test_isstaticmethod', 'tests/test_util_inspect.py::test_iscoroutinefunction', 'tests/test_util_inspect.py::test_isfunction', 'tests/test_util_inspect.py::test_isbuiltin', 'tests/test_util_inspect.py::test_isdescriptor', 'tests/test_util_inspect.py::test_isattributedescriptor', 'tests/test_util_inspect.py::test_isproperty', 'tests/test_util_inspect.py::test_unpartial', 'tests/test_util_inspect.py::test_getdoc_inherited_decorated_method', 'tests/test_util_inspect.py::test_is_builtin_class_method'], 'failure': []}, 'FAIL_TO_FAIL': {'success': [], 'failure': []}, 'PASS_TO_FAIL': {'success': [], 'failure': []}}}}
+Result for sphinx-doc__sphinx-7757: resolved: True
+2026-12-10 07:06:26,880 - INFO - Attempting to stop container sweb.eval.sphinx-doc__sphinx-7757.20261210-040231...
+2026-12-10 07:06:42,225 - INFO - Container sweb.eval.sphinx-doc__sphinx-7757.20261210-040231 stopped successfully.
+2026-12-10 07:06:42,225 - INFO - Attempting to remove container sweb.eval.sphinx-doc__sphinx-7757.20261210-040231...
+2026-12-10 07:06:42,250 - INFO - Container sweb.eval.sphinx-doc__sphinx-7757.20261210-040231 removed successfully.

@@ -1,0 +1,25 @@
+diff --git a/django/db/models/fields/__init__.py b/django/db/models/fields/__init__.py
+index d610dc86f0..b1966b9c3f 100755
+--- a/django/db/models/fields/__init__.py
++++ b/django/db/models/fields/__init__.py
+@@ -3,6 +3,7 @@ import copy
+ import datetime
+ import decimal
+ import operator
++import enum
+ import uuid
+ import warnings
+ from base64 import b64decode, b64encode
+@@ -479,6 +480,12 @@ class Field(RegisterLookupMixin):
+             # Unroll anything iterable for choices into a concrete list
+             if name == "choices" and isinstance(value, collections.abc.Iterable):
+                 value = list(value)
++            # Handle Enum instances for default values
++            if name == "default" and isinstance(value, enum.Enum):
++                # Convert enum instance to enum name syntax for serialization
++                # e.g., MyEnum["MEMBER_NAME"] instead of MyEnum.MEMBER_NAME
++                keywords[name] = "%s['%s']" % (value.__class__.__name__, value.name)
++                continue
+             # Do correct kind of comparison
+             if name in equals_comparison:
+                 if value != default:

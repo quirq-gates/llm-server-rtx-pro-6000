@@ -1,0 +1,30 @@
+diff --git a/sphinx/directives/other.py b/sphinx/directives/other.py
+index 19f7c0a8d..ae26876d4 100644
+--- a/sphinx/directives/other.py
++++ b/sphinx/directives/other.py
+@@ -376,8 +376,24 @@ class Include(BaseInclude, SphinxDirective):
+         rel_filename, filename = self.env.relfn2path(self.arguments[0])
+         self.arguments[0] = filename
+         self.env.note_included(filename)
+-        return super().run()
+ 
++        # Emit source-read event for the included file
++        try:
++            with open(filename, encoding='utf-8') as f:
++                content = f.read()
++            # Get the docname for the included file
++            included_docname = self.env.path2doc(filename)
++            if included_docname:
++                # Emit source-read event
++                arg = [content]
++                self.env.events.emit('source-read', included_docname, arg)
++                # Update the content if it was modified by event handlers
++                content = arg[0]
++        except (OSError, UnicodeError):
++            # If we can't read the file, let the parent handle the error
++            pass
++
++        return super().run()
+ 
+ def setup(app: Sphinx) -> dict[str, Any]:
+     directives.register_directive('toctree', TocTree)

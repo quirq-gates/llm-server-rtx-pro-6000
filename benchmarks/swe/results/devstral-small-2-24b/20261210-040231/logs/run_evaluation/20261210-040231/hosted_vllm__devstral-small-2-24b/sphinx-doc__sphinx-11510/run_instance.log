@@ -1,0 +1,126 @@
+2026-12-10 07:06:21,034 - INFO - Creating container for sphinx-doc__sphinx-11510...
+2026-12-10 07:06:21,066 - INFO - Container for sphinx-doc__sphinx-11510 created: aec7707127b0410afde40b4a5b5ccc71011a1e66242a6f568dcf72f2c9213c45
+2026-12-10 07:06:21,507 - INFO - Container for sphinx-doc__sphinx-11510 started: aec7707127b0410afde40b4a5b5ccc71011a1e66242a6f568dcf72f2c9213c45
+2026-12-10 07:06:21,508 - INFO - Intermediate patch for sphinx-doc__sphinx-11510 written to logs/run_evaluation/20261210-040231/hosted_vllm__devstral-small-2-24b/sphinx-doc__sphinx-11510/patch.diff, now applying to container...
+2026-12-10 07:06:21,600 - INFO - >>>>> Applied Patch:
+Checking patch sphinx/directives/other.py...
+Applied patch sphinx/directives/other.py cleanly.
+
+2026-12-10 07:06:23,548 - INFO - Git diff before:
+diff --git a/sphinx/directives/other.py b/sphinx/directives/other.py
+index 19f7c0a8d..ae26876d4 100644
+--- a/sphinx/directives/other.py
++++ b/sphinx/directives/other.py
+@@ -376,8 +376,24 @@ class Include(BaseInclude, SphinxDirective):
+         rel_filename, filename = self.env.relfn2path(self.arguments[0])
+         self.arguments[0] = filename
+         self.env.note_included(filename)
+-        return super().run()
+ 
++        # Emit source-read event for the included file
++        try:
++            with open(filename, encoding='utf-8') as f:
++                content = f.read()
++            # Get the docname for the included file
++            included_docname = self.env.path2doc(filename)
++            if included_docname:
++                # Emit source-read event
++                arg = [content]
++                self.env.events.emit('source-read', included_docname, arg)
++                # Update the content if it was modified by event handlers
++                content = arg[0]
++        except (OSError, UnicodeError):
++            # If we can't read the file, let the parent handle the error
++            pass
++
++        return super().run()
+ 
+ def setup(app: Sphinx) -> dict[str, Any]:
+     directives.register_directive('toctree', TocTree)
+2026-12-10 07:06:23,549 - INFO - Eval script for sphinx-doc__sphinx-11510 written to logs/run_evaluation/20261210-040231/hosted_vllm__devstral-small-2-24b/sphinx-doc__sphinx-11510/eval.sh; copying to container...
+2026-12-10 07:06:27,254 - INFO - Test runtime: 3.67 seconds
+2026-12-10 07:06:27,254 - INFO - Test output for sphinx-doc__sphinx-11510 written to logs/run_evaluation/20261210-040231/hosted_vllm__devstral-small-2-24b/sphinx-doc__sphinx-11510/test_output.txt
+2026-12-10 07:06:27,288 - INFO - Git diff after:
+diff --git a/sphinx/directives/other.py b/sphinx/directives/other.py
+index 19f7c0a8d..ae26876d4 100644
+--- a/sphinx/directives/other.py
++++ b/sphinx/directives/other.py
+@@ -376,8 +376,24 @@ class Include(BaseInclude, SphinxDirective):
+         rel_filename, filename = self.env.relfn2path(self.arguments[0])
+         self.arguments[0] = filename
+         self.env.note_included(filename)
+-        return super().run()
+ 
++        # Emit source-read event for the included file
++        try:
++            with open(filename, encoding='utf-8') as f:
++                content = f.read()
++            # Get the docname for the included file
++            included_docname = self.env.path2doc(filename)
++            if included_docname:
++                # Emit source-read event
++                arg = [content]
++                self.env.events.emit('source-read', included_docname, arg)
++                # Update the content if it was modified by event handlers
++                content = arg[0]
++        except (OSError, UnicodeError):
++            # If we can't read the file, let the parent handle the error
++            pass
++
++        return super().run()
+ 
+ def setup(app: Sphinx) -> dict[str, Any]:
+     directives.register_directive('toctree', TocTree)
+diff --git a/tests/test_directive_other.py b/tests/test_directive_other.py
+index f221db075..45bd03304 100644
+--- a/tests/test_directive_other.py
++++ b/tests/test_directive_other.py
+@@ -148,3 +148,40 @@ def test_toctree_twice(app):
+     assert_node(doctree[0][0],
+                 entries=[(None, 'foo'), (None, 'foo')],
+                 includefiles=['foo', 'foo'])
++
++
++@pytest.mark.sphinx(testroot='directive-include')
++def test_include_source_read_event(app):
++    sources_reported = {}
++
++    def source_read_handler(app, doc, source):
++        sources_reported[doc] = source[0]
++
++    app.connect("source-read", source_read_handler)
++    text = (".. include:: baz/baz.rst\n"
++            "   :start-line: 4\n\n"
++            ".. include:: text.txt\n"
++            "   :literal:    \n")
++    app.env.find_files(app.config, app.builder)
++    restructuredtext.parse(app, text, 'index')
++    assert "index" in sources_reported
++    assert "text.txt" not in sources_reported  # text was included as literal, no rst parsing
++    assert "baz/baz" in sources_reported
++    assert sources_reported["baz/baz"] == "\nBaz was here."
++
++
++@pytest.mark.sphinx(testroot='directive-include')
++def test_include_source_read_event_nested_includes(app):
++
++    def source_read_handler(app, doc, source):
++        text = source[0].replace("#magical", "amazing")
++        source[0] = text
++
++    app.connect("source-read", source_read_handler)
++    text = (".. include:: baz/baz.rst\n")
++    app.env.find_files(app.config, app.builder)
++    doctree = restructuredtext.parse(app, text, 'index')
++    assert_node(doctree, addnodes.document)
++    assert len(doctree.children) == 3
++    assert_node(doctree.children[1], nodes.paragraph)
++    assert doctree.children[1].rawsource == "The amazing foo."
+2026-12-10 07:06:27,288 - INFO - Git diff changed after running eval script
+2026-12-10 07:06:27,288 - INFO - Grading answer for sphinx-doc__sphinx-11510...
+2026-12-10 07:06:27,289 - INFO - report: {'sphinx-doc__sphinx-11510': {'patch_is_None': False, 'patch_exists': True, 'patch_successfully_applied': True, 'resolved': False, 'infra_failure': False, 'tests_status': {'FAIL_TO_PASS': {'success': [], 'failure': ['tests/test_directive_other.py::test_include_source_read_event', 'tests/test_directive_other.py::test_include_source_read_event_nested_includes']}, 'PASS_TO_PASS': {'success': ['tests/test_directive_other.py::test_toctree', 'tests/test_directive_other.py::test_relative_toctree', 'tests/test_directive_other.py::test_toctree_urls_and_titles', 'tests/test_directive_other.py::test_toctree_glob', 'tests/test_directive_other.py::test_toctree_glob_and_url', 'tests/test_directive_other.py::test_reversed_toctree', 'tests/test_directive_other.py::test_toctree_twice'], 'failure': []}, 'FAIL_TO_FAIL': {'success': [], 'failure': []}, 'PASS_TO_FAIL': {'success': [], 'failure': []}}}}
+Result for sphinx-doc__sphinx-11510: resolved: False
+2026-12-10 07:06:27,290 - INFO - Attempting to stop container sweb.eval.sphinx-doc__sphinx-11510.20261210-040231...
+2026-12-10 07:06:42,680 - INFO - Container sweb.eval.sphinx-doc__sphinx-11510.20261210-040231 stopped successfully.
+2026-12-10 07:06:42,680 - INFO - Attempting to remove container sweb.eval.sphinx-doc__sphinx-11510.20261210-040231...
+2026-12-10 07:06:42,709 - INFO - Container sweb.eval.sphinx-doc__sphinx-11510.20261210-040231 removed successfully.

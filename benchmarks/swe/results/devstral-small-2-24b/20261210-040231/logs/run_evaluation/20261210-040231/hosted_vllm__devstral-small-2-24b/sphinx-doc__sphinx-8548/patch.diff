@@ -1,0 +1,32 @@
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index ddfd2b365..9b260df69 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -756,6 +756,27 @@ class Documenter:
+                     # keep documented attributes
+                     keep = True
+                 isattr = True
++            elif inspect.isclass(self.object) and self.options.inherited_members:
++                # Check if the attribute is documented in any base class
++                found_in_base = False
++                for base in self.object.__mro__[1:]:  # Skip self
++                    # Get the base class's qualified name
++                    base_qualname = self.get_attr(base, '__qualname__', None)
++                    if base_qualname:
++                        base_namespace = base_qualname
++                        if base_namespace and (base_namespace, membername) in attr_docs:
++                            found_in_base = True
++                            break
++                if found_in_base:
++                    if want_all and isprivate:
++                        if self.options.private_members is None:
++                            keep = False
++                        else:
++                            keep = membername in self.options.private_members
++                    else:
++                        # keep documented attributes from base classes
++                        keep = True
++                    isattr = True
+             elif want_all and isprivate:
+                 if has_doc or self.options.undoc_members:
+                     if self.options.private_members is None:

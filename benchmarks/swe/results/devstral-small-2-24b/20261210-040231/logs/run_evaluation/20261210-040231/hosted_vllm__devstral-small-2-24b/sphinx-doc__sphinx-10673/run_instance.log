@@ -1,0 +1,225 @@
+2026-12-10 07:06:19,998 - INFO - Creating container for sphinx-doc__sphinx-10673...
+2026-12-10 07:06:20,026 - INFO - Container for sphinx-doc__sphinx-10673 created: 350d779b300814de59b16b600470c54bf3952bdf1c1af8c9793177a34d7393d8
+2026-12-10 07:06:20,208 - INFO - Container for sphinx-doc__sphinx-10673 started: 350d779b300814de59b16b600470c54bf3952bdf1c1af8c9793177a34d7393d8
+2026-12-10 07:06:20,209 - INFO - Intermediate patch for sphinx-doc__sphinx-10673 written to logs/run_evaluation/20261210-040231/hosted_vllm__devstral-small-2-24b/sphinx-doc__sphinx-10673/patch.diff, now applying to container...
+2026-12-10 07:06:20,280 - INFO - >>>>> Applied Patch:
+Checking patch sphinx/directives/other.py...
+Checking patch sphinx/environment/adapters/toctree.py...
+Applied patch sphinx/directives/other.py cleanly.
+Applied patch sphinx/environment/adapters/toctree.py cleanly.
+
+2026-12-10 07:06:21,003 - INFO - Git diff before:
+diff --git a/sphinx/directives/other.py b/sphinx/directives/other.py
+index 35e16e623..43f6499af 100644
+--- a/sphinx/directives/other.py
++++ b/sphinx/directives/other.py
+@@ -1,3 +1,26 @@
++
++def is_special_doc(ref: str, env: "BuildEnvironment") -> bool:
++    """Check if a document reference is a special Sphinx-generated document."""
++    # Special documents that Sphinx generates automatically
++    special_docs = {'genindex', 'search', 'modindex'}
++
++    # Check if it's one of the known special documents
++    if ref in special_docs:
++        return True
++
++    # Check if it's a domain index (like py-modindex)
++    # Domain indices are typically in the format <domain>-<indexname>
++    if '-' in ref:
++        domain_name, index_name = ref.split('-', 1)
++        if domain_name in env.domains:
++            domain = env.domains[domain_name]
++            # Check if this domain has an index with this name
++            for indexcls in domain.indices:
++                if indexcls.name == index_name:
++                    return True
++
++    return False
++
+ import re
+ from typing import TYPE_CHECKING, Any, Dict, List, cast
+ 
+@@ -119,7 +142,11 @@ class TocTree(SphinxDirective):
+                 if url_re.match(ref) or ref == 'self':
+                     toctree['entries'].append((title, ref))
+                 elif docname not in self.env.found_docs:
+-                    if excluded(self.env.doc2path(docname, False)):
++                    # Check if it's a special Sphinx-generated document
++                    if is_special_doc(docname, self.env):
++                        # Don't warn for special documents
++                        pass
++                    elif excluded(self.env.doc2path(docname, False)):
+                         message = __('toctree contains reference to excluded document %r')
+                         subtype = 'excluded'
+                     else:
+diff --git a/sphinx/environment/adapters/toctree.py b/sphinx/environment/adapters/toctree.py
+index 9678e3c7c..b695c2fc8 100644
+--- a/sphinx/environment/adapters/toctree.py
++++ b/sphinx/environment/adapters/toctree.py
+@@ -19,6 +19,29 @@ if TYPE_CHECKING:
+ logger = logging.getLogger(__name__)
+ 
+ 
++
++def is_special_doc(ref: str, env: "BuildEnvironment") -> bool:
++    """Check if a document reference is a special Sphinx-generated document."""
++    # Special documents that Sphinx generates automatically
++    special_docs = {'genindex', 'search', 'modindex'}
++
++    # Check if it's one of the known special documents
++    if ref in special_docs:
++        return True
++
++    # Check if it's a domain index (like py-modindex)
++    # Domain indices are typically in the format <domain>-<indexname>
++    if '-' in ref:
++        domain_name, index_name = ref.split('-', 1)
++        if domain_name in env.domains:
++            domain = env.domains[domain_name]
++            # Check if this domain has an index with this name
++            for indexcls in domain.indices:
++                if indexcls.name == index_name:
++                    return True
++
++    return False
++
+ class TocTree:
+     def __init__(self, env: "BuildEnvironment") -> None:
+         self.env = env
+@@ -165,6 +188,11 @@ class TocTree:
+                                        ref, location=toctreenode)
+                 except KeyError:
+                     # this is raised if the included file does not exist
++                    # Check if it's a special Sphinx-generated document
++                    if is_special_doc(ref, self.env):
++                        # Don't warn for special documents
++                        continue
++
+                     if excluded(self.env.doc2path(ref, False)):
+                         message = __('toctree contains reference to excluded document %r')
+                     elif not included(self.env.doc2path(ref, False)):
+2026-12-10 07:06:21,003 - INFO - Eval script for sphinx-doc__sphinx-10673 written to logs/run_evaluation/20261210-040231/hosted_vllm__devstral-small-2-24b/sphinx-doc__sphinx-10673/eval.sh; copying to container...
+2026-12-10 07:06:25,789 - INFO - Test runtime: 4.75 seconds
+2026-12-10 07:06:25,789 - INFO - Test output for sphinx-doc__sphinx-10673 written to logs/run_evaluation/20261210-040231/hosted_vllm__devstral-small-2-24b/sphinx-doc__sphinx-10673/test_output.txt
+2026-12-10 07:06:25,825 - INFO - Git diff after:
+diff --git a/sphinx/directives/other.py b/sphinx/directives/other.py
+index 35e16e623..43f6499af 100644
+--- a/sphinx/directives/other.py
++++ b/sphinx/directives/other.py
+@@ -1,3 +1,26 @@
++
++def is_special_doc(ref: str, env: "BuildEnvironment") -> bool:
++    """Check if a document reference is a special Sphinx-generated document."""
++    # Special documents that Sphinx generates automatically
++    special_docs = {'genindex', 'search', 'modindex'}
++
++    # Check if it's one of the known special documents
++    if ref in special_docs:
++        return True
++
++    # Check if it's a domain index (like py-modindex)
++    # Domain indices are typically in the format <domain>-<indexname>
++    if '-' in ref:
++        domain_name, index_name = ref.split('-', 1)
++        if domain_name in env.domains:
++            domain = env.domains[domain_name]
++            # Check if this domain has an index with this name
++            for indexcls in domain.indices:
++                if indexcls.name == index_name:
++                    return True
++
++    return False
++
+ import re
+ from typing import TYPE_CHECKING, Any, Dict, List, cast
+ 
+@@ -119,7 +142,11 @@ class TocTree(SphinxDirective):
+                 if url_re.match(ref) or ref == 'self':
+                     toctree['entries'].append((title, ref))
+                 elif docname not in self.env.found_docs:
+-                    if excluded(self.env.doc2path(docname, False)):
++                    # Check if it's a special Sphinx-generated document
++                    if is_special_doc(docname, self.env):
++                        # Don't warn for special documents
++                        pass
++                    elif excluded(self.env.doc2path(docname, False)):
+                         message = __('toctree contains reference to excluded document %r')
+                         subtype = 'excluded'
+                     else:
+diff --git a/sphinx/environment/adapters/toctree.py b/sphinx/environment/adapters/toctree.py
+index 9678e3c7c..b695c2fc8 100644
+--- a/sphinx/environment/adapters/toctree.py
++++ b/sphinx/environment/adapters/toctree.py
+@@ -19,6 +19,29 @@ if TYPE_CHECKING:
+ logger = logging.getLogger(__name__)
+ 
+ 
++
++def is_special_doc(ref: str, env: "BuildEnvironment") -> bool:
++    """Check if a document reference is a special Sphinx-generated document."""
++    # Special documents that Sphinx generates automatically
++    special_docs = {'genindex', 'search', 'modindex'}
++
++    # Check if it's one of the known special documents
++    if ref in special_docs:
++        return True
++
++    # Check if it's a domain index (like py-modindex)
++    # Domain indices are typically in the format <domain>-<indexname>
++    if '-' in ref:
++        domain_name, index_name = ref.split('-', 1)
++        if domain_name in env.domains:
++            domain = env.domains[domain_name]
++            # Check if this domain has an index with this name
++            for indexcls in domain.indices:
++                if indexcls.name == index_name:
++                    return True
++
++    return False
++
+ class TocTree:
+     def __init__(self, env: "BuildEnvironment") -> None:
+         self.env = env
+@@ -165,6 +188,11 @@ class TocTree:
+                                        ref, location=toctreenode)
+                 except KeyError:
+                     # this is raised if the included file does not exist
++                    # Check if it's a special Sphinx-generated document
++                    if is_special_doc(ref, self.env):
++                        # Don't warn for special documents
++                        continue
++
+                     if excluded(self.env.doc2path(ref, False)):
+                         message = __('toctree contains reference to excluded document %r')
+                     elif not included(self.env.doc2path(ref, False)):
+diff --git a/tests/test_environment_toctree.py b/tests/test_environment_toctree.py
+index 60a9826fd..8d5cfc0b9 100644
+--- a/tests/test_environment_toctree.py
++++ b/tests/test_environment_toctree.py
+@@ -346,3 +346,17 @@ def test_get_toctree_for_includehidden(app):
+ 
+     assert_node(toctree[2],
+                 [bullet_list, list_item, compact_paragraph, reference, "baz"])
++
++
++@pytest.mark.sphinx('xml', testroot='toctree-index')
++def test_toctree_index(app):
++    app.build()
++    toctree = app.env.tocs['index']
++    assert_node(toctree,
++                [bullet_list, ([list_item, (compact_paragraph,  # [0][0]
++                                            [bullet_list, (addnodes.toctree,  # [0][1][0]
++                                                           addnodes.toctree)])])])  # [0][1][1]
++    assert_node(toctree[0][1][1], addnodes.toctree,
++                caption="Indices", glob=False, hidden=False,
++                titlesonly=False, maxdepth=-1, numbered=0,
++                entries=[(None, 'genindex'), (None, 'modindex'), (None, 'search')])
+2026-12-10 07:06:25,825 - INFO - Git diff changed after running eval script
+2026-12-10 07:06:25,825 - INFO - Grading answer for sphinx-doc__sphinx-10673...
+2026-12-10 07:06:25,828 - INFO - report: {'sphinx-doc__sphinx-10673': {'patch_is_None': False, 'patch_exists': True, 'patch_successfully_applied': True, 'resolved': False, 'infra_failure': False, 'tests_status': {'FAIL_TO_PASS': {'success': [], 'failure': ['tests/test_environment_toctree.py::test_toctree_index']}, 'PASS_TO_PASS': {'success': ['tests/test_environment_toctree.py::test_process_doc', 'tests/test_environment_toctree.py::test_glob', 'tests/test_environment_toctree.py::test_get_toc_for', 'tests/test_environment_toctree.py::test_get_toc_for_only', 'tests/test_environment_toctree.py::test_get_toc_for_tocdepth', 'tests/test_environment_toctree.py::test_get_toctree_for', 'tests/test_environment_toctree.py::test_get_toctree_for_collapse', 'tests/test_environment_toctree.py::test_get_toctree_for_maxdepth', 'tests/test_environment_toctree.py::test_get_toctree_for_includehidden'], 'failure': []}, 'FAIL_TO_FAIL': {'success': [], 'failure': []}, 'PASS_TO_FAIL': {'success': [], 'failure': []}}}}
+Result for sphinx-doc__sphinx-10673: resolved: False
+2026-12-10 07:06:25,828 - INFO - Attempting to stop container sweb.eval.sphinx-doc__sphinx-10673.20261210-040231...
+2026-12-10 07:06:41,068 - INFO - Container sweb.eval.sphinx-doc__sphinx-10673.20261210-040231 stopped successfully.
+2026-12-10 07:06:41,068 - INFO - Attempting to remove container sweb.eval.sphinx-doc__sphinx-10673.20261210-040231...
+2026-12-10 07:06:41,094 - INFO - Container sweb.eval.sphinx-doc__sphinx-10673.20261210-040231 removed successfully.

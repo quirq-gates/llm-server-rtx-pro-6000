@@ -1,0 +1,54 @@
+diff --git a/sphinx/ext/napoleon/docstring.py b/sphinx/ext/napoleon/docstring.py
+index b3daa06f1..8a7785ad4 100644
+--- a/sphinx/ext/napoleon/docstring.py
++++ b/sphinx/ext/napoleon/docstring.py
+@@ -409,7 +409,48 @@ class GoogleDocstring:
+         separator = ' -- ' if has_desc else ''
+         if _name:
+             if _type:
+-                if '`' in _type:
++                # Check if type contains multiple components separated by commas
++                if ',' in _type:
++                    # Split on commas and process each part, being careful with backticks
++                    type_parts = []
++                    current_part = []
++                    in_backticks = False
++
++                    # Parse the type string to handle backticks and other formatting
++                    for char in _type:
++                        if char == '`':
++                            in_backticks = not in_backticks
++                            current_part.append(char)
++                        elif char == ',' and not in_backticks:
++                            if current_part:
++                                type_parts.append(''.join(current_part).strip())
++                                current_part = []
++                        else:
++                            current_part.append(char)
++
++                    if current_part:
++                        type_parts.append(''.join(current_part).strip())
++
++                    # Format each part appropriately
++                    formatted_parts = []
++                    for part in type_parts:
++                        if part.startswith('``') and part.endswith('``'):
++                            # Already formatted as literal
++                            formatted_parts.append(part)
++                        elif part.startswith('*') and part.endswith('*'):
++                            # Already formatted as control
++                            formatted_parts.append(part)
++                        elif '`' in part:
++                            # Contains reference formatting
++                            formatted_parts.append('(%s)' % part)
++                        else:
++                            # Plain text, format as literal (backticks)
++                            formatted_parts.append('``%s``' % part)
++
++                    # Join with commas
++                    type_formatted = ', '.join(formatted_parts)
++                    field = '**%s** %s%s' % (_name, type_formatted, separator)
++                elif '`' in _type:
+                     field = '**%s** (%s)%s' % (_name, _type, separator)
+                 else:
+                     field = '**%s** (*%s*)%s' % (_name, _type, separator)

@@ -1,0 +1,36 @@
+--- /testbed/sphinx/ext/autodoc/__init__.py.bak	2026-12-10 04:47:10.673032832 +0000
++++ /testbed/sphinx/ext/autodoc/__init__.py	2026-12-10 04:52:41.536968573 +0000
+@@ -2069,8 +2069,14 @@
+     @classmethod
+     def can_document_member(cls, member: Any, membername: str, isattr: bool, parent: Any
+                             ) -> bool:
+-        return inspect.isroutine(member) and not isinstance(parent, ModuleDocumenter)
+-
++        # Skip classmethod or staticmethod wrapping property - let PropertyDocumenter handle it
++        if (isinstance(getattr(member, '__func__', None), property) and
++            (isinstance(member, classmethod) or isinstance(member, staticmethod))):
++            return False
++        # Check if it's a routine (function, method, etc.)
++        if inspect.isroutine(member) and not isinstance(parent, ModuleDocumenter):
++            return True
++        return False
+     def import_object(self, raiseerror: bool = False) -> bool:
+         ret = super().import_object(raiseerror)
+         if not ret:
+@@ -2661,7 +2667,15 @@
+     @classmethod
+     def can_document_member(cls, member: Any, membername: str, isattr: bool, parent: Any
+                             ) -> bool:
+-        return inspect.isproperty(member) and isinstance(parent, ClassDocumenter)
++        # Check if it's a regular property
++        if inspect.isproperty(member) and isinstance(parent, ClassDocumenter):
++            return True
++        # Check if it's a classmethod or staticmethod wrapping a property (since Python 3.9)
++        if (isinstance(parent, ClassDocumenter) and
++            isinstance(getattr(member, '__func__', None), property) and
++            (isinstance(member, classmethod) or isinstance(member, staticmethod))):
++            return True
++        return False
+ 
+     def document_members(self, all_members: bool = False) -> None:
+         pass
