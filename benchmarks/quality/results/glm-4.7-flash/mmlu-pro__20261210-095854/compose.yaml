@@ -1,0 +1,33 @@
+# Serves /data/models/GLM-4.7-Flash with vLLM (OpenAI-compatible API) for the benchmarks.
+# 30B total, 3B active (MoE, MLA attention), BF16. Thinking is on by default; chat_template_kwargs enable_thinking false turns it off. The glm45 parser moves thinking out of the reply.
+# Only one model fits on the GPU at a time and all use port 8000, so stop the running one first.
+#   Start: docker compose -f /data/services/glm-4.7-flash/compose.yaml up -d
+#   Stop:  docker compose -f /data/services/glm-4.7-flash/compose.yaml down
+# MAX_SEQS (default 2048) caps requests processed at once.
+# API: http://127.0.0.1:8000/v1   model name: glm-4.7-flash
+services:
+  vllm:
+    image: vllm/vllm-openai:latest
+    container_name: glm-4.7-flash
+    restart: "no"
+    ipc: host
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - /data/models/GLM-4.7-Flash:/models/GLM-4.7-Flash:ro
+    command:
+      - /models/GLM-4.7-Flash
+      - --served-model-name=glm-4.7-flash
+      - --gpu-memory-utilization=0.90
+      - --max-model-len=202752
+      - --max-num-seqs=${MAX_SEQS:-2048}
+      - --reasoning-parser=glm45
+      - --tool-call-parser=glm47
+      - --enable-auto-tool-choice
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
