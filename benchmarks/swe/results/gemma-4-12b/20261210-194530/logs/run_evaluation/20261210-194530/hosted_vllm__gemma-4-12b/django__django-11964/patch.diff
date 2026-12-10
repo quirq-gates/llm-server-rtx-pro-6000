@@ -1,0 +1,184 @@
+diff --git a/django/db/models/fields/__init__.py b/django/db/models/fields/__init__.py
+index d610dc86f0..bb07783fe2 100755
+--- a/django/db/models/fields/__init__.py
++++ b/django/db/models/fields/__init__.py
+@@ -1,3 +1,4 @@
++from django.db.models.enums import Choices
+ import collections.abc
+ import copy
+ import datetime
+@@ -572,6 +573,9 @@ class Field(RegisterLookupMixin):
+             return self.get_default()
+         return None
+ 
++    
++    if isinstance(value, Choices):
++        return value.value
+     def to_python(self, value):
+         """
+         Convert the input value into the expected Python data type, raising
+@@ -930,6 +934,9 @@ class BooleanField(Field):
+     def get_internal_type(self):
+         return "BooleanField"
+ 
++    
++    if isinstance(value, Choices):
++        return value.value
+     def to_python(self, value):
+         if self.null and value in self.empty_values:
+             return None
+@@ -949,7 +956,12 @@ class BooleanField(Field):
+     def get_prep_value(self, value):
+         value = super().get_prep_value(value)
+         if value is None:
+-            return None
++    def to_python(self, value):
++        if isinstance(value, Choices):
++            return value.value
++        if isinstance(value, str) or value is None:
++            return value
++        return str(value)
+         return self.to_python(value)
+ 
+     def formfield(self, **kwargs):
+@@ -1007,6 +1019,9 @@ class CharField(Field):
+     def get_internal_type(self):
+         return "CharField"
+ 
++    
++    if isinstance(value, Choices):
++        return value.value
+     def to_python(self, value):
+         if isinstance(value, str) or value is None:
+             return value
+@@ -1148,6 +1163,9 @@ class DateField(DateTimeCheckMixin, Field):
+     def get_internal_type(self):
+         return "DateField"
+ 
++    
++    if isinstance(value, Choices):
++        return value.value
+     def to_python(self, value):
+         if value is None:
+             return value
+@@ -1280,6 +1298,9 @@ class DateTimeField(DateField):
+     def get_internal_type(self):
+         return "DateTimeField"
+ 
++    
++    if isinstance(value, Choices):
++        return value.value
+     def to_python(self, value):
+         if value is None:
+             return value
+@@ -1480,6 +1501,9 @@ class DecimalField(Field):
+     def get_internal_type(self):
+         return "DecimalField"
+ 
++    
++    if isinstance(value, Choices):
++        return value.value
+     def to_python(self, value):
+         if value is None:
+             return value
+@@ -1527,6 +1551,9 @@ class DurationField(Field):
+     def get_internal_type(self):
+         return "DurationField"
+ 
++    
++    if isinstance(value, Choices):
++        return value.value
+     def to_python(self, value):
+         if value is None:
+             return value
+@@ -1679,6 +1706,9 @@ class FloatField(Field):
+     def get_internal_type(self):
+         return "FloatField"
+ 
++    
++    if isinstance(value, Choices):
++        return value.value
+     def to_python(self, value):
+         if value is None:
+             return value
+@@ -1693,7 +1723,19 @@ class FloatField(Field):
+ 
+     def formfield(self, **kwargs):
+         return super().formfield(**{
+-            'form_class': forms.FloatField,
++    def to_python(self, value):
++        if isinstance(value, Choices):
++            return value.value
++        if value is None:
++            return value
++        try:
++            return int(value)
++        except (TypeError, ValueError):
++            raise exceptions.ValidationError(
++                self.error_messages["invalid"],
++                code="invalid",
++                params={"value": value},
++            )
+             **kwargs,
+         })
+ 
+@@ -1766,6 +1808,9 @@ class IntegerField(Field):
+     def get_internal_type(self):
+         return "IntegerField"
+ 
++    
++    if isinstance(value, Choices):
++        return value.value
+     def to_python(self, value):
+         if value is None:
+             return value
+@@ -1877,6 +1922,9 @@ class GenericIPAddressField(Field):
+     def get_internal_type(self):
+         return "GenericIPAddressField"
+ 
++    
++    if isinstance(value, Choices):
++        return value.value
+     def to_python(self, value):
+         if value is None:
+             return None
+@@ -2022,6 +2070,9 @@ class TextField(Field):
+     def get_internal_type(self):
+         return "TextField"
+ 
++    
++    if isinstance(value, Choices):
++        return value.value
+     def to_python(self, value):
+         if isinstance(value, str) or value is None:
+             return value
+@@ -2117,6 +2168,9 @@ class TimeField(DateTimeCheckMixin, Field):
+     def get_internal_type(self):
+         return "TimeField"
+ 
++    
++    if isinstance(value, Choices):
++        return value.value
+     def to_python(self, value):
+         if value is None:
+             return None
+@@ -2254,6 +2308,9 @@ class BinaryField(Field):
+         """Binary data is serialized as base64"""
+         return b64encode(self.value_from_object(obj)).decode('ascii')
+ 
++    
++    if isinstance(value, Choices):
++        return value.value
+     def to_python(self, value):
+         # If it's a string, it should be base64-encoded data
+         if isinstance(value, str):
+@@ -2294,6 +2351,9 @@ class UUIDField(Field):
+             return value
+         return value.hex
+ 
++    
++    if isinstance(value, Choices):
++        return value.value
+     def to_python(self, value):
+         if value is not None and not isinstance(value, uuid.UUID):
+             input_form = 'int' if isinstance(value, int) else 'hex'

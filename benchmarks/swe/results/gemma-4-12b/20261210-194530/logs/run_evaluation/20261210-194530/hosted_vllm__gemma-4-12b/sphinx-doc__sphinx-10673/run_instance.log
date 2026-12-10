@@ -1,0 +1,87 @@
+2026-12-10 21:41:09,224 - INFO - Creating container for sphinx-doc__sphinx-10673...
+2026-12-10 21:41:09,265 - INFO - Container for sphinx-doc__sphinx-10673 created: 2ffe2604ad3bf8fc84e3a7384fde9110bd242adda701e7667adc52a9c165f89b
+2026-12-10 21:41:09,757 - INFO - Container for sphinx-doc__sphinx-10673 started: 2ffe2604ad3bf8fc84e3a7384fde9110bd242adda701e7667adc52a9c165f89b
+2026-12-10 21:41:09,757 - INFO - Intermediate patch for sphinx-doc__sphinx-10673 written to logs/run_evaluation/20261210-194530/hosted_vllm__gemma-4-12b/sphinx-doc__sphinx-10673/patch.diff, now applying to container...
+2026-12-10 21:41:09,824 - INFO - >>>>> Applied Patch:
+Checking patch sphinx/environment/adapters/toctree.py...
+Applied patch sphinx/environment/adapters/toctree.py cleanly.
+
+2026-12-10 21:41:09,988 - INFO - Git diff before:
+diff --git a/sphinx/environment/adapters/toctree.py b/sphinx/environment/adapters/toctree.py
+index 9678e3c7c..c700f81f0 100644
+--- a/sphinx/environment/adapters/toctree.py
++++ b/sphinx/environment/adapters/toctree.py
+@@ -164,6 +164,8 @@ class TocTree:
+                                           'doesn\'t have a title: no link will be generated'),
+                                        ref, location=toctreenode)
+                 except KeyError:
++                    if ref in ("genindex", "modindex", "search"):
++                        return
+                     # this is raised if the included file does not exist
+                     if excluded(self.env.doc2path(ref, False)):
+                         message = __('toctree contains reference to excluded document %r')
+@@ -299,6 +301,8 @@ class TocTree:
+             toc = self.env.tocs[docname].deepcopy()
+             self._toctree_prune(toc, 2, tocdepth)
+         except KeyError:
++                    if ref in ("genindex", "modindex", "search"):
++                        return
+             # the document does not exist anymore: return a dummy node that
+             # renders to nothing
+             return nodes.paragraph()
+2026-12-10 21:41:09,988 - INFO - Eval script for sphinx-doc__sphinx-10673 written to logs/run_evaluation/20261210-194530/hosted_vllm__gemma-4-12b/sphinx-doc__sphinx-10673/eval.sh; copying to container...
+2026-12-10 21:41:11,483 - INFO - Test runtime: 1.46 seconds
+2026-12-10 21:41:11,483 - INFO - Test output for sphinx-doc__sphinx-10673 written to logs/run_evaluation/20261210-194530/hosted_vllm__gemma-4-12b/sphinx-doc__sphinx-10673/test_output.txt
+2026-12-10 21:41:11,519 - INFO - Git diff after:
+diff --git a/sphinx/environment/adapters/toctree.py b/sphinx/environment/adapters/toctree.py
+index 9678e3c7c..c700f81f0 100644
+--- a/sphinx/environment/adapters/toctree.py
++++ b/sphinx/environment/adapters/toctree.py
+@@ -164,6 +164,8 @@ class TocTree:
+                                           'doesn\'t have a title: no link will be generated'),
+                                        ref, location=toctreenode)
+                 except KeyError:
++                    if ref in ("genindex", "modindex", "search"):
++                        return
+                     # this is raised if the included file does not exist
+                     if excluded(self.env.doc2path(ref, False)):
+                         message = __('toctree contains reference to excluded document %r')
+@@ -299,6 +301,8 @@ class TocTree:
+             toc = self.env.tocs[docname].deepcopy()
+             self._toctree_prune(toc, 2, tocdepth)
+         except KeyError:
++                    if ref in ("genindex", "modindex", "search"):
++                        return
+             # the document does not exist anymore: return a dummy node that
+             # renders to nothing
+             return nodes.paragraph()
+diff --git a/tests/test_environment_toctree.py b/tests/test_environment_toctree.py
+index 60a9826fd..8d5cfc0b9 100644
+--- a/tests/test_environment_toctree.py
++++ b/tests/test_environment_toctree.py
+@@ -346,3 +346,17 @@ def test_get_toctree_for_includehidden(app):
+ 
+     assert_node(toctree[2],
+                 [bullet_list, list_item, compact_paragraph, reference, "baz"])
++
++
++@pytest.mark.sphinx('xml', testroot='toctree-index')
++def test_toctree_index(app):
++    app.build()
++    toctree = app.env.tocs['index']
++    assert_node(toctree,
++                [bullet_list, ([list_item, (compact_paragraph,  # [0][0]
++                                            [bullet_list, (addnodes.toctree,  # [0][1][0]
++                                                           addnodes.toctree)])])])  # [0][1][1]
++    assert_node(toctree[0][1][1], addnodes.toctree,
++                caption="Indices", glob=False, hidden=False,
++                titlesonly=False, maxdepth=-1, numbered=0,
++                entries=[(None, 'genindex'), (None, 'modindex'), (None, 'search')])
+2026-12-10 21:41:11,520 - INFO - Git diff changed after running eval script
+2026-12-10 21:41:11,520 - INFO - Grading answer for sphinx-doc__sphinx-10673...
+2026-12-10 21:41:11,523 - INFO - report: {'sphinx-doc__sphinx-10673': {'patch_is_None': False, 'patch_exists': True, 'patch_successfully_applied': False, 'resolved': False, 'infra_failure': False}}
+Result for sphinx-doc__sphinx-10673: resolved: False
+2026-12-10 21:41:11,523 - INFO - Attempting to stop container sweb.eval.sphinx-doc__sphinx-10673.20261210-194530...
+2026-12-10 21:41:26,933 - INFO - Container sweb.eval.sphinx-doc__sphinx-10673.20261210-194530 stopped successfully.
+2026-12-10 21:41:26,933 - INFO - Attempting to remove container sweb.eval.sphinx-doc__sphinx-10673.20261210-194530...
+2026-12-10 21:41:26,958 - INFO - Container sweb.eval.sphinx-doc__sphinx-10673.20261210-194530 removed successfully.

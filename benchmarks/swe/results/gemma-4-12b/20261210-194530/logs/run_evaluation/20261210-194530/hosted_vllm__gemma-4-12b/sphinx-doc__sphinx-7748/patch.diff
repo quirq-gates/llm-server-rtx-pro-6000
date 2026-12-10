@@ -1,0 +1,47 @@
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index f8e4be999..b79a6cfd7 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -1037,41 +1037,7 @@ class DocstringSignatureMixin:
+     feature of reading the signature from the docstring.
+     """
+ 
+-    def _find_signature(self, encoding: str = None) -> Tuple[str, str]:
+-        if encoding is not None:
+-            warnings.warn("The 'encoding' argument to autodoc.%s._find_signature() is "
+-                          "deprecated." % self.__class__.__name__,
+-                          RemovedInSphinx40Warning, stacklevel=2)
+-        docstrings = self.get_doc()
+-        self._new_docstrings = docstrings[:]
+-        result = None
+-        for i, doclines in enumerate(docstrings):
+-            # no lines in docstring, no match
+-            if not doclines:
+-                continue
+-            # match first line of docstring against signature RE
+-            match = py_ext_sig_re.match(doclines[0])
+-            if not match:
+-                continue
+-            exmod, path, base, args, retann = match.groups()
+-            # the base name must match ours
+-            valid_names = [self.objpath[-1]]  # type: ignore
+-            if isinstance(self, ClassDocumenter):
+-                valid_names.append('__init__')
+-                if hasattr(self.object, '__mro__'):
+-                    valid_names.extend(cls.__name__ for cls in self.object.__mro__)
+-            if base not in valid_names:
+-                continue
+-            # re-prepare docstring to ignore more leading indentation
+-            tab_width = self.directive.state.document.settings.tab_width  # type: ignore
+-            self._new_docstrings[i] = prepare_docstring('\n'.join(doclines[1:]),
+-                                                        tabsize=tab_width)
+-            result = args, retann
+-            # don't look any further
+-            break
+-        return result
+-
+-    def get_doc(self, encoding: str = None, ignore: int = None) -> List[List[str]]:
++    def _find_signature(self, encoding: str = None) -> Tuple[str, str]:        if encoding is not None:            warnings.warn("The 'encoding' argument to autodoc.%s._find_signature() is "                          "deprecated." % self.__class__.__name__,                          RemovedInSphinx40Warning, stacklevel=2)        docstrings = self.get_doc()        self._new_docstrings = docstrings[:]        result = None        matches = []        for docline in docstrings:            if not docline:                continue            match = py_ext_sig_re.match(docline)            if match:                matches.append(match.group(0))        if not matches:            return None, None        # take the first match to determine the base name        match = py_ext_sig_re.match(matches[0])        exmod, path, base, args, retann = match.groups()        # the base name must match ours        valid_names = [self.objpath[-1]]  # type: ignore        if isinstance(self, ClassDocumenter):            valid_names.append('__init__')            if hasattr(self.object, "__mro__"):                valid_names.extend(cls.__name__ for cls in self.object.__mro__)        if base not in valid_names:            return None, None        # return all matches joined by newlines        return "\n".join(matches), "\n".join(matches)    def get_doc(self, encoding: str = None, ignore: int = None) -> List[List[str]]:
+         if encoding is not None:
+             warnings.warn("The 'encoding' argument to autodoc.%s.get_doc() is deprecated."
+                           % self.__class__.__name__,

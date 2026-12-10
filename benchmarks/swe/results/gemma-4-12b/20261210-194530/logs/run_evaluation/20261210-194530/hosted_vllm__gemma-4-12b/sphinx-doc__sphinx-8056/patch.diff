@@ -1,0 +1,61 @@
+diff --git a/sphinx/ext/napoleon/docstring.py b/sphinx/ext/napoleon/docstring.py
+index b3daa06f1..72cd6fe09 100644
+--- a/sphinx/ext/napoleon/docstring.py
++++ b/sphinx/ext/napoleon/docstring.py
+@@ -244,8 +244,8 @@ class GoogleDocstring:
+             line = self._line_iter.peek()
+         return lines
+ 
+-    def _consume_field(self, parse_type: bool = True, prefer_type: bool = False
+-                       ) -> Tuple[str, str, List[str]]:
++                    def _consume_field(self, parse_type: bool = True, prefer_type: bool = False
++                       ) -> List[Tuple[str, str, List[str]]]:
+         line = next(self._line_iter)
+ 
+         before, colon, after = self._partition_field_on_colon(line)
+@@ -264,19 +264,40 @@ class GoogleDocstring:
+         indent = self._get_indent(line) + 1
+         _descs = [_desc] + self._dedent(self._consume_indented_block(indent))
+         _descs = self.__class__(_descs, self._config).lines()
+-        return _name, _type, _descs
++        
++        if "," in _name:
++            names = []
++            current_name = []
++            bracket_level = 0
++            for char in _name:
++                if char == "[":
++                    bracket_level += 1
++                elif char == "]":
++                    bracket_level -= 1
++                
++                if char == "," and bracket_level == 0:
++                    names.append("".join(current_name).strip())
++                    current_name = []
++                else:
++                    current_name.append(char)
++            names.append("".join(current_name).strip())
++            return [(_n, _type, _descs) for _n in names]
++        else:
++            return [(_name, _type, _descs)]
+ 
+     def _consume_fields(self, parse_type: bool = True, prefer_type: bool = False
+                         ) -> List[Tuple[str, str, List[str]]]:
+         self._consume_empty()
+         fields = []
+         while not self._is_section_break():
+-            _name, _type, _desc = self._consume_field(parse_type, prefer_type)
+-            if _name or _type or _desc:
+-                fields.append((_name, _type, _desc,))
++            res = self._consume_field(parse_type, prefer_type)
++            if res and (res[0][0] or res[0][1] or res[0][2]):
++                fields.extend(res)
++            else:
++                break
+         return fields
+ 
+-    def _consume_inline_attribute(self) -> Tuple[str, List[str]]:
++def _consume_inline_attribute(self) -> Tuple[str, List[str]]:
+         line = next(self._line_iter)
+         _type, colon, _desc = self._partition_field_on_colon(line)
+         if not colon or not _desc:

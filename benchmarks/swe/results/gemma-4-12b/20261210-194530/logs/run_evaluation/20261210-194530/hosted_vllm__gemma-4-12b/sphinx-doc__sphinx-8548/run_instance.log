@@ -1,0 +1,256 @@
+2026-12-10 21:41:28,599 - INFO - Creating container for sphinx-doc__sphinx-8548...
+2026-12-10 21:41:28,650 - INFO - Container for sphinx-doc__sphinx-8548 created: e22c180755b4e25e024657649e4f8e961a7089bcd21a3407df7da97be2e370ea
+2026-12-10 21:41:28,852 - INFO - Container for sphinx-doc__sphinx-8548 started: e22c180755b4e25e024657649e4f8e961a7089bcd21a3407df7da97be2e370ea
+2026-12-10 21:41:28,852 - INFO - Intermediate patch for sphinx-doc__sphinx-8548 written to logs/run_evaluation/20261210-194530/hosted_vllm__gemma-4-12b/sphinx-doc__sphinx-8548/patch.diff, now applying to container...
+2026-12-10 21:41:28,919 - INFO - >>>>> Applied Patch:
+/tmp/patch.diff:78: trailing whitespace.
+                
+Checking patch sphinx/ext/autodoc/importer.py...
+Applied patch sphinx/ext/autodoc/importer.py cleanly.
+warning: 1 line adds whitespace errors.
+
+2026-12-10 21:41:29,058 - INFO - Git diff before:
+diff --git a/sphinx/ext/autodoc/importer.py b/sphinx/ext/autodoc/importer.py
+index d6e73d36a..64151498d 100644
+--- a/sphinx/ext/autodoc/importer.py
++++ b/sphinx/ext/autodoc/importer.py
+@@ -255,66 +255,23 @@ def get_class_members(subject: Any, objpath: List[str], attrgetter: Callable,
+                       analyzer: ModuleAnalyzer = None) -> Dict[str, ClassAttribute]:
+     """Get members and attributes of target class."""
+     from sphinx.ext.autodoc import INSTANCEATTR
+-
+-    # the members directly defined in the class
+-    obj_dict = attrgetter(subject, '__dict__', {})
+-
+-    members = {}  # type: Dict[str, ClassAttribute]
+-
+-    # enum members
+-    if isenumclass(subject):
+-        for name, value in subject.__members__.items():
+-            if name not in members:
+-                members[name] = ClassAttribute(subject, name, value)
+-
+-        superclass = subject.__mro__[1]
+-        for name in obj_dict:
+-            if name not in superclass.__dict__:
+-                value = safe_getattr(subject, name)
+-                members[name] = ClassAttribute(subject, name, value)
+-
+-    # members in __slots__
+-    try:
+-        __slots__ = getslots(subject)
+-        if __slots__:
+-            from sphinx.ext.autodoc import SLOTSATTR
+-
+-            for name, docstring in __slots__.items():
+-                members[name] = ClassAttribute(subject, name, SLOTSATTR, docstring)
+-    except (AttributeError, TypeError, ValueError):
+-        pass
+-
+-    # other members
+-    for name in dir(subject):
+-        try:
+-            value = attrgetter(subject, name)
+-            unmangled = unmangle(subject, name)
+-            if unmangled and unmangled not in members:
+-                if name in obj_dict:
+-                    members[unmangled] = ClassAttribute(subject, unmangled, value)
+-                else:
+-                    members[unmangled] = ClassAttribute(None, unmangled, value)
+-        except AttributeError:
+-            continue
+-
+-    # annotation only member (ex. attr: int)
+-    for cls in getmro(subject):
+-        try:
+-            for name in getannotations(cls):
+-                name = unmangle(cls, name)
+-                if name and name not in members:
+-                    members[name] = ClassAttribute(cls, name, INSTANCEATTR)
+-        except AttributeError:
+-            pass
+-
+     if analyzer:
+         # append instance attributes (cf. self.attr1) if analyzer knows
+         namespace = '.'.join(objpath)
+         for (ns, name), docstring in analyzer.attr_docs.items():
+-            if namespace == ns and name not in members:
+-                members[name] = ClassAttribute(subject, name, INSTANCEATTR,
+-                                               '\n'.join(docstring))
+-
++            if name not in members:
++                is_inherited = False
++                if ns == namespace:
++                    is_inherited = True
++                else:
++                    for cls in getmro(subject):
++                        if ns == cls.__name__:
++                            is_inherited = True
++                            break
++                
++                if is_inherited:
++                    members[name] = ClassAttribute(subject, name, INSTANCEATTR,
++                                                       "\n".join(docstring))
+     return members
+2026-12-10 21:41:29,058 - INFO - Eval script for sphinx-doc__sphinx-8548 written to logs/run_evaluation/20261210-194530/hosted_vllm__gemma-4-12b/sphinx-doc__sphinx-8548/eval.sh; copying to container...
+2026-12-10 21:41:31,370 - INFO - Test runtime: 2.28 seconds
+2026-12-10 21:41:31,370 - INFO - Test output for sphinx-doc__sphinx-8548 written to logs/run_evaluation/20261210-194530/hosted_vllm__gemma-4-12b/sphinx-doc__sphinx-8548/test_output.txt
+2026-12-10 21:41:31,468 - INFO - Git diff after:
+diff --git a/sphinx/ext/autodoc/importer.py b/sphinx/ext/autodoc/importer.py
+index d6e73d36a..64151498d 100644
+--- a/sphinx/ext/autodoc/importer.py
++++ b/sphinx/ext/autodoc/importer.py
+@@ -255,66 +255,23 @@ def get_class_members(subject: Any, objpath: List[str], attrgetter: Callable,
+                       analyzer: ModuleAnalyzer = None) -> Dict[str, ClassAttribute]:
+     """Get members and attributes of target class."""
+     from sphinx.ext.autodoc import INSTANCEATTR
+-
+-    # the members directly defined in the class
+-    obj_dict = attrgetter(subject, '__dict__', {})
+-
+-    members = {}  # type: Dict[str, ClassAttribute]
+-
+-    # enum members
+-    if isenumclass(subject):
+-        for name, value in subject.__members__.items():
+-            if name not in members:
+-                members[name] = ClassAttribute(subject, name, value)
+-
+-        superclass = subject.__mro__[1]
+-        for name in obj_dict:
+-            if name not in superclass.__dict__:
+-                value = safe_getattr(subject, name)
+-                members[name] = ClassAttribute(subject, name, value)
+-
+-    # members in __slots__
+-    try:
+-        __slots__ = getslots(subject)
+-        if __slots__:
+-            from sphinx.ext.autodoc import SLOTSATTR
+-
+-            for name, docstring in __slots__.items():
+-                members[name] = ClassAttribute(subject, name, SLOTSATTR, docstring)
+-    except (AttributeError, TypeError, ValueError):
+-        pass
+-
+-    # other members
+-    for name in dir(subject):
+-        try:
+-            value = attrgetter(subject, name)
+-            unmangled = unmangle(subject, name)
+-            if unmangled and unmangled not in members:
+-                if name in obj_dict:
+-                    members[unmangled] = ClassAttribute(subject, unmangled, value)
+-                else:
+-                    members[unmangled] = ClassAttribute(None, unmangled, value)
+-        except AttributeError:
+-            continue
+-
+-    # annotation only member (ex. attr: int)
+-    for cls in getmro(subject):
+-        try:
+-            for name in getannotations(cls):
+-                name = unmangle(cls, name)
+-                if name and name not in members:
+-                    members[name] = ClassAttribute(cls, name, INSTANCEATTR)
+-        except AttributeError:
+-            pass
+-
+     if analyzer:
+         # append instance attributes (cf. self.attr1) if analyzer knows
+         namespace = '.'.join(objpath)
+         for (ns, name), docstring in analyzer.attr_docs.items():
+-            if namespace == ns and name not in members:
+-                members[name] = ClassAttribute(subject, name, INSTANCEATTR,
+-                                               '\n'.join(docstring))
+-
++            if name not in members:
++                is_inherited = False
++                if ns == namespace:
++                    is_inherited = True
++                else:
++                    for cls in getmro(subject):
++                        if ns == cls.__name__:
++                            is_inherited = True
++                            break
++                
++                if is_inherited:
++                    members[name] = ClassAttribute(subject, name, INSTANCEATTR,
++                                                       "\n".join(docstring))
+     return members
+ 
+ 
+diff --git a/tests/test_ext_autodoc_autoclass.py b/tests/test_ext_autodoc_autoclass.py
+index c36305de3..6130f233a 100644
+--- a/tests/test_ext_autodoc_autoclass.py
++++ b/tests/test_ext_autodoc_autoclass.py
+@@ -51,6 +51,61 @@ def test_classes(app):
+     ]
+ 
+ 
++@pytest.mark.sphinx('html', testroot='ext-autodoc')
++def test_instance_variable(app):
++    options = {'members': True}
++    actual = do_autodoc(app, 'class', 'target.instance_variable.Bar', options)
++    assert list(actual) == [
++        '',
++        '.. py:class:: Bar()',
++        '   :module: target.instance_variable',
++        '',
++        '',
++        '   .. py:attribute:: Bar.attr2',
++        '      :module: target.instance_variable',
++        '',
++        '      docstring bar',
++        '',
++        '',
++        '   .. py:attribute:: Bar.attr3',
++        '      :module: target.instance_variable',
++        '',
++        '      docstring bar',
++        '',
++    ]
++
++
++@pytest.mark.sphinx('html', testroot='ext-autodoc')
++def test_inherited_instance_variable(app):
++    options = {'members': True,
++               'inherited-members': True}
++    actual = do_autodoc(app, 'class', 'target.instance_variable.Bar', options)
++    assert list(actual) == [
++        '',
++        '.. py:class:: Bar()',
++        '   :module: target.instance_variable',
++        '',
++        '',
++        '   .. py:attribute:: Bar.attr1',
++        '      :module: target.instance_variable',
++        '',
++        '      docstring foo',
++        '',
++        '',
++        '   .. py:attribute:: Bar.attr2',
++        '      :module: target.instance_variable',
++        '',
++        '      docstring bar',
++        '',
++        '',
++        '   .. py:attribute:: Bar.attr3',
++        '      :module: target.instance_variable',
++        '',
++        '      docstring bar',
++        '',
++    ]
++
++
+ def test_decorators(app):
+     actual = do_autodoc(app, 'class', 'target.decorator.Baz')
+     assert list(actual) == [
+2026-12-10 21:41:31,468 - INFO - Git diff changed after running eval script
+2026-12-10 21:41:31,468 - INFO - Grading answer for sphinx-doc__sphinx-8548...
+2026-12-10 21:41:31,470 - INFO - report: {'sphinx-doc__sphinx-8548': {'patch_is_None': False, 'patch_exists': True, 'patch_successfully_applied': True, 'resolved': False, 'infra_failure': False, 'tests_status': {'FAIL_TO_PASS': {'success': [], 'failure': ['tests/test_ext_autodoc_autoclass.py::test_inherited_instance_variable']}, 'PASS_TO_PASS': {'success': ['tests/test_ext_autodoc_autoclass.py::test_classes'], 'failure': ['tests/test_ext_autodoc_autoclass.py::test_instance_variable', 'tests/test_ext_autodoc_autoclass.py::test_decorators', 'tests/test_ext_autodoc_autoclass.py::test_slots_attribute', 'tests/test_ext_autodoc_autoclass.py::test_show_inheritance_for_subclass_of_generic_type']}, 'FAIL_TO_FAIL': {'success': [], 'failure': []}, 'PASS_TO_FAIL': {'success': [], 'failure': []}}}}
+Result for sphinx-doc__sphinx-8548: resolved: False
+2026-12-10 21:41:31,470 - INFO - Attempting to stop container sweb.eval.sphinx-doc__sphinx-8548.20261210-194530...
+2026-12-10 21:41:46,803 - INFO - Container sweb.eval.sphinx-doc__sphinx-8548.20261210-194530 stopped successfully.
+2026-12-10 21:41:46,803 - INFO - Attempting to remove container sweb.eval.sphinx-doc__sphinx-8548.20261210-194530...
+2026-12-10 21:41:46,836 - INFO - Container sweb.eval.sphinx-doc__sphinx-8548.20261210-194530 removed successfully.

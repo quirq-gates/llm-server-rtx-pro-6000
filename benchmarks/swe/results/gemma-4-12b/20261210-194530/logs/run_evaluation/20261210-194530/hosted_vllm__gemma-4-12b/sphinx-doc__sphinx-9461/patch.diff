@@ -1,0 +1,130 @@
+diff --git a/sphinx/ext/autodoc/importer.py b/sphinx/ext/autodoc/importer.py
+index 1a8ea0973..364104634 100644
+--- a/sphinx/ext/autodoc/importer.py
++++ b/sphinx/ext/autodoc/importer.py
+@@ -112,7 +112,7 @@ def import_object(modname: str, objpath: List[str], objtype: str = '',
+             try:
+                 logger.debug('[autodoc] => %r', obj)
+             except TypeError:
+-                # fallback of failure on logging for broken object
++                # fallback of failure for logging for broken object
+                 # refs: https://github.com/sphinx-doc/sphinx/issues/9095
+                 logger.debug('[autodoc] => %r', (obj,))
+ 
+@@ -130,73 +130,25 @@ def import_object(modname: str, objpath: List[str], objtype: str = '',
+             errmsg = 'autodoc: failed to import %s %r' % (objtype, modname)
+ 
+         if isinstance(exc, ImportError):
+-            # import_module() raises ImportError having real exception obj and
++            # import_module() raises ImportError having real exc and
+             # traceback
+             real_exc, traceback_msg = exc.args
+             if isinstance(real_exc, SystemExit):
+                 errmsg += ('; the module executes module level statement '
+                            'and it might call sys.exit().')
+             elif isinstance(real_exc, ImportError) and real_exc.args:
+-                errmsg += '; the following exception was raised:\n%s' % real_exc.args[0]
+-            else:
+-                errmsg += '; the following exception was raised:\n%s' % traceback_msg
+-        else:
+-            errmsg += '; the following exception was raised:\n%s' % traceback.format_exc()
+-
+-        logger.debug(errmsg)
+-        raise ImportError(errmsg) from exc
+-
+-
+-def get_module_members(module: Any) -> List[Tuple[str, Any]]:
+-    """Get members of target module."""
+-    from sphinx.ext.autodoc import INSTANCEATTR
+-
+-    warnings.warn('sphinx.ext.autodoc.importer.get_module_members() is deprecated.',
+-                  RemovedInSphinx50Warning)
+-
+-    members: Dict[str, Tuple[str, Any]] = {}
+-    for name in dir(module):
+-        try:
+-            value = safe_getattr(module, name, None)
+-            members[name] = (name, value)
+-        except AttributeError:
+-            continue
+-
+-    # annotation only member (ex. attr: int)
+-    for name in getannotations(module):
+-        if name not in members:
+-            members[name] = (name, INSTANCEATTR)
+-
+-    return sorted(list(members.values()))
+-
+-
+-class Attribute(NamedTuple):
+-    name: str
+-    directly_defined: bool
+-    value: Any
+-
+-
+-def get_object_members(subject: Any, objpath: List[str], attrgetter: Callable,
+-                       analyzer: ModuleAnalyzer = None) -> Dict[str, Attribute]:
+-    """Get members and attributes of target object."""
+-    from sphinx.ext.autodoc import INSTANCEATTR
+-
+-    # the members directly defined in the class
+-    obj_dict = attrgetter(subject, '__dict__', {})
+-
+-    members: Dict[str, Attribute] = {}
+-
+-    # enum members
++                errmsg += '; the following exc
++                # enum members
+     if isenumclass(subject):
+         for name, value in subject.__members__.items():
+             if name not in members:
+-                members[name] = Attribute(name, True, value)
++                members[name] = ObjectMember(name, value, class_=subject)
+ 
+         superclass = subject.__mro__[1]
+         for name in obj_dict:
+             if name not in superclass.__dict__:
+                 value = safe_getattr(subject, name)
+-                members[name] = Attribute(name, True, value)
++                members[name] = ObjectMember(name, value, class_=subject)
+ 
+     # members in __slots__
+     try:
+@@ -205,14 +157,20 @@ def get_object_members(subject: Any, objpath: List[str], attrgetter: Callable,
+             from sphinx.ext.autodoc import SLOTSATTR
+ 
+             for name in __slots__:
+-                members[name] = Attribute(name, True, SLOTSATTR)
++                members[name] = Attribute(name, SLOTSATTR, class_=subject)
+     except (TypeError, ValueError):
+         pass
+ 
+     # other members
+     for name in dir(subject):
+         try:
+-            value = attrgetter(subject, name)
++            value = None
++            for cls in getmro(subject):
++                if name in cls.__dict__:
++                    value = cls.__dict__[name]
++                    break
++            if value is None:
++                value = attrgetter(subject, name)
+             directly_defined = name in obj_dict
+             name = unmangle(subject, name)
+             if name and name not in members:
+@@ -274,7 +232,13 @@ def get_class_members(subject: Any, objpath: List[str], attrgetter: Callable
+     # other members
+     for name in dir(subject):
+         try:
+-            value = attrgetter(subject, name)
++            value = None
++            for cls in getmro(subject):
++                if name in cls.__dict__:
++                    value = cls.__dict__[name]
++                    break
++            if value is None:
++                value = attrgetter(subject, name)
+             if ismock(value):
+                 value = undecorate(value)
+ 
