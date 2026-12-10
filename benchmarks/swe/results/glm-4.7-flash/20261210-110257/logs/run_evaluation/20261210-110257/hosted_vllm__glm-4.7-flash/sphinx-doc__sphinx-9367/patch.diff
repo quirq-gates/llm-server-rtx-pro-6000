@@ -1,0 +1,38 @@
+diff --git a/sphinx/pycode/ast.py b/sphinx/pycode/ast.py
+index f541ec0a9..ced9322b2 100644
+--- a/sphinx/pycode/ast.py
++++ b/sphinx/pycode/ast.py
+@@ -165,7 +165,15 @@ class _UnparseVisitor(ast.NodeVisitor):
+             return "..."
+         elif isinstance(node.value, (int, float, complex)):
+             if self.code and sys.version_info > (3, 8):
+-                return ast.get_source_segment(self.code, node)  # type: ignore
++                try:
++                    source = ast.get_source_segment(self.code, node)
++                    # Don't use source segment when unpacking from tuples
++                    # (e.g., source of a single element '1' from '(1,)' should be repr)
++                    if source is not None and source != "" and source != repr(node.value):
++                        return source
++                except (AttributeError, TypeError):
++                    pass
++                return repr(node.value)
+             else:
+                 return repr(node.value)
+         else:
+@@ -214,7 +222,15 @@ class _UnparseVisitor(ast.NodeVisitor):
+ 
+     def visit_Tuple(self, node: ast.Tuple) -> str:
+         if node.elts:
+-            return "(" + ", ".join(self.visit(e) for e in node.elts) + ")"
++            elts = [self.visit(e) for e in node.elts]
++            result = "(" + ", ".join(elts) + ")"
++            # Add trailing comma if there is only one element
++            if len(elts) == 1:
++                # Insert comma before closing parenthesis: (1,) instead of (1),
++                parts = result.rsplit(")", 1)
++                if len(parts) == 2:
++                    result = parts[0] + ",)" + parts[1]
++            return result
+         else:
+             return "()"
+ 

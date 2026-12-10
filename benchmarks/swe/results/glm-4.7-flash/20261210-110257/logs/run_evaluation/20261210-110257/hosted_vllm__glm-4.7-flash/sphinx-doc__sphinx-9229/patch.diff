@@ -1,0 +1,70 @@
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index 1f4c98284..a9ed942ce 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -1797,9 +1797,15 @@ class GenericAliasMixin(DataDocumenterMixinBase):
+                 super().should_suppress_directive_header())
+ 
+     def update_content(self, more_content: StringList) -> None:
+-        if inspect.isgenericalias(self.object):
+-            more_content.append(_('alias of %s') % restify(self.object), '')
+-            more_content.append('', '')
++        # Check if there is already a docstring in more_content
++        # If so, do not append "alias of" text (e.g. for type aliases
++        # with docstring-comments)
++        content = [line for line in more_content if line.strip()]
++        has_docstring = len(content) > 0
++
++        if inspect.isgenericalias(self.object) and not has_docstring:
++            more_content.append(_("alias of %s") % restify(self.object), "")
++            more_content.append("", "")
+ 
+         super().update_content(more_content)
+ 
+@@ -1815,10 +1821,16 @@ class NewTypeMixin(DataDocumenterMixinBase):
+                 super().should_suppress_directive_header())
+ 
+     def update_content(self, more_content: StringList) -> None:
+-        if inspect.isNewType(self.object):
++        # Check if there is already a docstring in more_content
++        # If so, do not append "alias of" text (e.g. for type aliases
++        # with docstring-comments)
++        content = [line for line in more_content if line.strip()]
++        has_docstring = len(content) > 0
++
++        if inspect.isNewType(self.object) and not has_docstring:
+             supertype = restify(self.object.__supertype__)
+-            more_content.append(_('alias of %s') % supertype, '')
+-            more_content.append('', '')
++            more_content.append(_("alias of %s") % supertype, "")
++            more_content.append("", "")
+ 
+         super().update_content(more_content)
+ 
+@@ -1848,7 +1860,13 @@ class TypeVarMixin(DataDocumenterMixinBase):
+             return super().get_doc()  # type: ignore
+ 
+     def update_content(self, more_content: StringList) -> None:
+-        if isinstance(self.object, TypeVar):
++        # Check if there is already a docstring in more_content
++        # If so, do not append "alias of" text (e.g. for type aliases
++        # with docstring-comments)
++        content = [line for line in more_content if line.strip()]
++        has_docstring = len(content) > 0
++
++        if isinstance(self.object, TypeVar) and not has_docstring:
+             attrs = [repr(self.object.__name__)]
+             for constraint in self.object.__constraints__:
+                 attrs.append(stringify_typehint(constraint))
+@@ -1858,9 +1876,8 @@ class TypeVarMixin(DataDocumenterMixinBase):
+                 attrs.append("covariant=True")
+             if self.object.__contravariant__:
+                 attrs.append("contravariant=True")
+-
+-            more_content.append(_('alias of TypeVar(%s)') % ", ".join(attrs), '')
+-            more_content.append('', '')
++            more_content.append(_("alias of TypeVar(%s)") % ", ".join(attrs), "")
++            more_content.append("", "")
+ 
+         super().update_content(more_content)
+ 

@@ -1,0 +1,52 @@
+diff --git a/sphinx/domains/cpp.py b/sphinx/domains/cpp.py
+index fe52d881d..25a71314b 100644
+--- a/sphinx/domains/cpp.py
++++ b/sphinx/domains/cpp.py
+@@ -855,6 +855,25 @@ class ASTStringLiteral(ASTLiteral):
+         signode.append(nodes.Text(txt, txt))
+ 
+ 
++class ASTUserDefinedLiteral(ASTLiteral):
++    """User-defined literals like 12q_J."""
++
++    def __init__(self, data: str, suffix: str) -> None:
++        self.data = data
++        self.suffix = suffix
++
++    def _stringify(self, transform: StringifyTransform) -> str:
++        return self.data + self.suffix
++
++    def get_id(self, version: int) -> str:
++        return "L%s%sE" % (self.data, self.suffix)
++
++    def describe_signature(self, signode: TextElement, mode: str,
++                           env: "BuildEnvironment", symbol: "Symbol") -> None:
++        txt = self.data + self.suffix
++        signode.append(nodes.Text(txt, txt))
++
++
+ class ASTCharLiteral(ASTLiteral):
+     def __init__(self, prefix: str, data: str) -> None:
+         self.prefix = prefix  # may be None when no prefix
+@@ -4682,6 +4701,21 @@ class DefinitionParser(BaseParser):
+                 self.fail("Can not handle character literal"
+                           " resulting in multiple decoded characters.")
+ 
++        # user-defined literal?
++        pos = self.pos
++        # Try to match a literal followed by an identifier suffix
++        for regex in [float_literal_re, binary_literal_re, hex_literal_re,
++                      integer_literal_re, octal_literal_re]:
++            if self.match(regex):
++                # Skip character qualifiers (u, U, l, L, f, F)
++                while self.current_char in 'uUlLfF':
++                    self.pos += 1
++                data = self.definition[pos:self.pos]
++                # Now try to match the suffix (identifier)
++                if self.match(identifier_re):
++                    suffix = self.matched_text
++                    return ASTUserDefinedLiteral(data, suffix)
++        
+         # TODO: user-defined lit
+         return None
+ 

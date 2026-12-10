@@ -1,0 +1,35 @@
+diff --git a/django/forms/widgets.py b/django/forms/widgets.py
+index 40ac1d3162..54a23b6c9c 100644
+--- a/django/forms/widgets.py
++++ b/django/forms/widgets.py
+@@ -759,6 +759,30 @@ class RadioSelect(ChoiceWidget):
+     template_name = 'django/forms/widgets/radio.html'
+     option_template_name = 'django/forms/widgets/radio_option.html'
+ 
++    def format_value(self, value):
++        """
++        RadioSelect does not require an empty option like Select widgets.
++        When initial values are None (e.g., for new model instances), we should
++        not auto-select any option.
++        """
++        if value is None:
++            return None
++        return value
++
++    def optgroups(self, name, value, attrs=None):
++        """
++        Override optgroups to prevent auto-selecting the empty option (value '')
++        when there is no empty choice (i.e., when empty_label is None).
++        """
++        # Handle None value from format_value to prevent auto-selection
++        if value is None:
++            value = []
++        if value == ['']:
++            # When the prepared value is only empty string, assume no valid
++            # selection should be made.
++            value = None
++        return super().optgroups(name, value, attrs)
++
+ 
+ class CheckboxSelectMultiple(ChoiceWidget):
+     allow_multiple_selected = True

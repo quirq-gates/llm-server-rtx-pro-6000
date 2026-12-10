@@ -1,0 +1,85 @@
+diff --git a/sphinx/directives/other.py b/sphinx/directives/other.py
+index 19f7c0a8d..31b34aa80 100644
+--- a/sphinx/directives/other.py
++++ b/sphinx/directives/other.py
+@@ -369,16 +369,79 @@ class Include(BaseInclude, SphinxDirective):
+     """
+ 
+     def run(self) -> list[Node]:
++        from docutils.io import FileInput
++
+         if self.arguments[0].startswith('<') and \
+            self.arguments[0].endswith('>'):
+             # docutils "standard" includes, do not do path processing
+             return super().run()
++
+         rel_filename, filename = self.env.relfn2path(self.arguments[0])
+         self.arguments[0] = filename
+         self.env.note_included(filename)
+-        return super().run()
+ 
++        # Get parsing options
++        options = self.options
++        encoding = self.state.document.settings.input_encoding
++        e_handler = self.state.document.settings.input_encoding_error_handler
+ 
++        # Read content from file
++        self.options = options
++        parse_filename = self.arguments[0]
++        try:
++            include_file = FileInput(source_path=parse_filename,
++                                     encoding=encoding,
++                                     error_handler=e_handler)
++            # For other options, use nested_parse; for literal/code, don't parse at all
++            if 'literal' in self.options or 'code' in self.options:
++                raw_text = include_file.read()
++                include_file.close()
++                self.state.document.settings.record_dependencies.add(parse_filename)
++                
++                # emit "source-read" event
++                self.env.events.emit('source-read', self.env.docname, [raw_text])
++                
++                # Parse and return nodes
++                content_nodes = []
++                self.state.nested_parse(self.state.memo, 0, content_nodes, match_titles=False)
++                return content_nodes
++            else:
++                # Standard text include
++                raw_text = include_file.read()
++                include_file.close()
++                self.state.document.settings.record_dependencies.add(parse_filename)
++                
++                # emit "source-read" event
++                self.env.events.emit('source-read', self.env.docname, [raw_text])
++                
++                # Parse as text
++                content_nodes = []
++                try:
++                    content_nodes = self.state.nested_parse(
++                        self.state.memo,
++                        0,
++                        content_nodes,
++                        match_titles=False,
++                    )
++                except Exception:
++                    # If parsing fails, collapse to raw text
++                    pass
++                
++                return content_nodes
++        except UnicodeEncodeError as error:
++            raise self.severe(__("Problems with include directive path:",
++                                 'Cannot encode input file path "%(path)s" '
++                                 '(wrong locale?).',
++                                 path=parse_filename))
++        except OSError as error:
++            raise self.severe(__("Problems with include directive path:",
++                                 msg=io.error_string(error)))
++        except ValueError as error:
++            raise self.severe(__("Problems with include directive:",
++                                 error))
++        except UnicodeError as error:
++            raise self.severe(__("Problem with include directive:",
++                                 msg=io.error_string(error)))
+ def setup(app: Sphinx) -> dict[str, Any]:
+     directives.register_directive('toctree', TocTree)
+     directives.register_directive('sectionauthor', Author)

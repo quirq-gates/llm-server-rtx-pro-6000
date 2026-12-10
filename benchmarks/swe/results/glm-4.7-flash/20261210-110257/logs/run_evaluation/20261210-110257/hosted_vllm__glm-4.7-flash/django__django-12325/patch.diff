@@ -1,0 +1,45 @@
+diff --git a/django/db/models/options.py b/django/db/models/options.py
+index a375f6ba1d..c6553699e3 100644
+--- a/django/db/models/options.py
++++ b/django/db/models/options.py
+@@ -242,13 +242,37 @@ class Options:
+             if self.parents:
+                 # Promote the first parent link in lieu of adding yet another
+                 # field.
+-                field = next(iter(self.parents.values()))
++                parent_fields = [
++                    f for f in self.parents.values()
++                    if getattr(f.remote_field, 'parent_link', False)
++                ]
++                if not parent_fields:
++                    # This can happen if a model has multiple OneToOne
++                    # fields to its parent, none of which are marked as the
++                    # primary parent link.
++                    conflicting_field = next(iter(self.parents.values()))
++                    raise ImproperlyConfigured(
++                        'Add parent_link=True to %s.' % conflicting_field,
++                    )
++                field = parent_fields[0]
+                 # Look for a local field with the same name as the
+-                # first parent link. If a local field has already been
++                # parent link. If a local field has already been
+                 # created, use it instead of promoting the parent
++                # This can only be done if that local field has a
++                # parent_link marker.
+                 already_created = [fld for fld in self.local_fields if fld.name == field.name]
+                 if already_created:
+-                    field = already_created[0]
++                    # Only use already_created if it has the parent_link
++                    # marker.
++                    already_created_with_parent_link = [
++                        f for f in already_created
++                        if getattr(f.remote_field, 'parent_link', False)
++                    ]
++                    field = (
++                        already_created_with_parent_link[0]
++                        if already_created_with_parent_link
++                        else field
++                    )
+                 field.primary_key = True
+                 self.setup_pk(field)
+                 if not field.remote_field.parent_link:

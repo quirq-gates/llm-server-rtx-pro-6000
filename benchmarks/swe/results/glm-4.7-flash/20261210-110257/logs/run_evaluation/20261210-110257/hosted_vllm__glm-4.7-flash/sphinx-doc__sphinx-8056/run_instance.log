@@ -1,0 +1,1474 @@
+2026-12-10 14:52:52,216 - INFO - Creating container for sphinx-doc__sphinx-8056...
+2026-12-10 14:52:52,244 - INFO - Container for sphinx-doc__sphinx-8056 created: 31a79464d5ff282a69d5af6a7084349728d24706533606390937e1b22c4a6614
+2026-12-10 14:52:52,851 - INFO - Container for sphinx-doc__sphinx-8056 started: 31a79464d5ff282a69d5af6a7084349728d24706533606390937e1b22c4a6614
+2026-12-10 14:52:52,851 - INFO - Intermediate patch for sphinx-doc__sphinx-8056 written to logs/run_evaluation/20261210-110257/hosted_vllm__glm-4.7-flash/sphinx-doc__sphinx-8056/patch.diff, now applying to container...
+2026-12-10 14:52:52,920 - INFO - >>>>> Applied Patch:
+Checking patch sphinx/ext/napoleon/docstring.py...
+Applied patch sphinx/ext/napoleon/docstring.py cleanly.
+
+2026-12-10 14:52:53,623 - INFO - Git diff before:
+diff --git a/sphinx/ext/napoleon/docstring.py b/sphinx/ext/napoleon/docstring.py
+index b3daa06f1..787ccffbd 100644
+--- a/sphinx/ext/napoleon/docstring.py
++++ b/sphinx/ext/napoleon/docstring.py
+@@ -258,6 +258,7 @@ class GoogleDocstring:
+                 _type = match.group(2)
+ 
+         _name = self._escape_args_and_kwargs(_name)
++        _type = self._escape_args_and_kwargs(_type)
+ 
+         if prefer_type and not _type:
+             _type, _name = _name, _type
+@@ -274,8 +275,22 @@ class GoogleDocstring:
+             _name, _type, _desc = self._consume_field(parse_type, prefer_type)
+             if _name or _type or _desc:
+                 fields.append((_name, _type, _desc,))
++                # Handle multiple parameters on one line by splitting them
++                if parse_type and ',' in _name:
++                    # Multiple parameter names like "x1, x2"
++                    new_fields = []
++                    for _name_split in _name.split(','):
++                        new_fields.append((_name_split.strip(), _type, _desc))
++                    fields.extend(new_fields)
++                elif parse_type and ',' in _type:
++                    # Multiple parameter types like "x1, x2 : array_like, optional"
++                    new_fields = []
++                    for _name_split, _type_split in zip(_name.split(','), _type.split(',')):
++                        new_fields.append((_name_split.strip(), _type_split.strip(), _desc))
++                    fields.extend(new_fields)
++                else:
++                    fields.append((_name, _type, _desc,))
+         return fields
+-
+     def _consume_inline_attribute(self) -> Tuple[str, List[str]]:
+         line = next(self._line_iter)
+         _type, colon, _desc = self._partition_field_on_colon(line)
+@@ -285,68 +300,56 @@ class GoogleDocstring:
+         _descs = [_desc] + self._dedent(self._consume_to_end())
+         _descs = self.__class__(_descs, self._config).lines()
+         return _type, _descs
+-
+     def _consume_returns_section(self) -> List[Tuple[str, str, List[str]]]:
+         lines = self._dedent(self._consume_to_next_section())
+         if lines:
+             before, colon, after = self._partition_field_on_colon(lines[0])
+             _name, _type, _desc = '', '', lines
+-
+             if colon:
+                 if after:
+                     _desc = [after] + lines[1:]
+                 else:
+                     _desc = lines[1:]
+-
+                 _type = before
+-
+             _desc = self.__class__(_desc, self._config).lines()
+             return [(_name, _type, _desc,)]
+         else:
+             return []
+-
+     def _consume_usage_section(self) -> List[str]:
+         lines = self._dedent(self._consume_to_next_section())
+         return lines
+-
+     def _consume_section_header(self) -> str:
+         section = next(self._line_iter)
+         stripped_section = section.strip(':')
+         if stripped_section.lower() in self._sections:
+             section = stripped_section
+         return section
+-
+     def _consume_to_end(self) -> List[str]:
+         lines = []
+         while self._line_iter.has_next():
+             lines.append(next(self._line_iter))
+         return lines
+-
+     def _consume_to_next_section(self) -> List[str]:
+         self._consume_empty()
+         lines = []
+         while not self._is_section_break():
+             lines.append(next(self._line_iter))
+         return lines + self._consume_empty()
+-
+     def _dedent(self, lines: List[str], full: bool = False) -> List[str]:
+         if full:
+             return [line.lstrip() for line in lines]
+         else:
+             min_indent = self._get_min_indent(lines)
+             return [line[min_indent:] for line in lines]
+-
+     def _escape_args_and_kwargs(self, name: str) -> str:
+         if name.endswith('_') and getattr(self._config, 'strip_signature_backslash', False):
+             name = name[:-1] + r'\_'
+-
+         if name[:2] == '**':
+             return r'\*\*' + name[2:]
+         elif name[:1] == '*':
+             return r'\*' + name[1:]
+         else:
+             return name
+-
+     def _fix_field_desc(self, desc: List[str]) -> List[str]:
+         if self._is_list(desc):
+             desc = [''] + desc
+@@ -359,7 +362,6 @@ class GoogleDocstring:
+             else:
+                 desc = ['', desc[0]] + self._indent(desc_block, 4)
+         return desc
+-
+     def _format_admonition(self, admonition: str, lines: List[str]) -> List[str]:
+         lines = self._strip_empty(lines)
+         if len(lines) == 1:
+@@ -369,7 +371,6 @@ class GoogleDocstring:
+             return ['.. %s::' % admonition, ''] + lines + ['']
+         else:
+             return ['.. %s::' % admonition, '']
+-
+     def _format_block(self, prefix: str, lines: List[str], padding: str = None) -> List[str]:
+         if lines:
+             if padding is None:
+@@ -385,7 +386,6 @@ class GoogleDocstring:
+             return result_lines
+         else:
+             return [prefix]
+-
+     def _format_docutils_params(self, fields: List[Tuple[str, str, List[str]]],
+                                 field_role: str = 'param', type_role: str = 'type'
+                                 ) -> List[str]:
+@@ -398,11 +398,9 @@ class GoogleDocstring:
+                 lines.extend(self._format_block(field, _desc))
+             else:
+                 lines.append(':%s %s:' % (field_role, _name))
+-
+             if _type:
+                 lines.append(':%s %s: %s' % (type_role, _name, _type))
+         return lines + ['']
+-
+     def _format_field(self, _name: str, _type: str, _desc: List[str]) -> List[str]:
+         _desc = self._strip_empty(_desc)
+         has_desc = any(_desc)
+@@ -422,7 +420,6 @@ class GoogleDocstring:
+                 field = '*%s*%s' % (_type, separator)
+         else:
+             field = ''
+-
+         if has_desc:
+             _desc = self._fix_field_desc(_desc)
+             if _desc[0]:
+@@ -431,7 +428,6 @@ class GoogleDocstring:
+                 return [field] + _desc
+         else:
+             return [field]
+-
+     def _format_fields(self, field_type: str, fields: List[Tuple[str, str, List[str]]]
+                        ) -> List[str]:
+         field_type = ':%s:' % field_type.strip()
+@@ -450,7 +446,6 @@ class GoogleDocstring:
+         if lines and lines[-1]:
+             lines.append('')
+         return lines
+-
+     def _get_current_indent(self, peek_ahead: int = 0) -> int:
+         line = self._line_iter.peek(peek_ahead + 1)[peek_ahead]
+         while line != self._line_iter.sentinel:
+@@ -459,19 +454,16 @@ class GoogleDocstring:
+             peek_ahead += 1
+             line = self._line_iter.peek(peek_ahead + 1)[peek_ahead]
+         return 0
+-
+     def _get_indent(self, line: str) -> int:
+         for i, s in enumerate(line):
+             if not s.isspace():
+                 return i
+         return len(line)
+-
+     def _get_initial_indent(self, lines: List[str]) -> int:
+         for line in lines:
+             if line:
+                 return self._get_indent(line)
+         return 0
+-
+     def _get_min_indent(self, lines: List[str]) -> int:
+         min_indent = None
+         for line in lines:
+@@ -482,10 +474,8 @@ class GoogleDocstring:
+                 elif indent < min_indent:
+                     min_indent = indent
+         return min_indent or 0
+-
+     def _indent(self, lines: List[str], n: int = 4) -> List[str]:
+         return [(' ' * n) + line for line in lines]
+-
+     def _is_indented(self, line: str, indent: int = 1) -> bool:
+         for i, s in enumerate(line):
+             if i >= indent:
+@@ -493,7 +483,6 @@ class GoogleDocstring:
+             elif not s.isspace():
+                 return False
+         return False
+-
+     def _is_list(self, lines: List[str]) -> bool:
+         if not lines:
+             return False
+@@ -510,7 +499,6 @@ class GoogleDocstring:
+                 next_indent = self._get_indent(line)
+                 break
+         return next_indent > indent
+-
+     def _is_section_header(self) -> bool:
+         section = self._line_iter.peek().lower()
+         match = _google_section_regex.match(section)
+@@ -524,7 +512,6 @@ class GoogleDocstring:
+                     if section.startswith(directive_section):
+                         return True
+         return False
+-
+     def _is_section_break(self) -> bool:
+         line = self._line_iter.peek()
+         return (not self._line_iter.has_next() or
+@@ -532,7 +519,6 @@ class GoogleDocstring:
+                 (self._is_in_section and
+                     line and
+                     not self._is_indented(line, self._section_indent)))
+-
+     def _load_custom_sections(self) -> None:
+         if self._config.napoleon_custom_sections is not None:
+             for entry in self._config.napoleon_custom_sections:
+@@ -547,10 +533,8 @@ class GoogleDocstring:
+                     self._sections[entry[0].lower()] = \
+                         self._sections.get(entry[1].lower(),
+                                            self._parse_custom_generic_section)
+-
+     def _parse(self) -> None:
+         self._parsed_lines = self._consume_empty()
+-
+         if self._name and self._what in ('attribute', 'data', 'property'):
+             # Implicit stop using StopIteration no longer allowed in
+             # Python 3.7; see PEP 479
+@@ -561,7 +545,6 @@ class GoogleDocstring:
+                 pass
+             self._parsed_lines.extend(res)
+             return
+-
+         while self._line_iter.has_next():
+             if self._is_section_header():
+                 try:
+@@ -581,19 +564,16 @@ class GoogleDocstring:
+                 else:
+                     lines = self._consume_to_next_section()
+             self._parsed_lines.extend(lines)
+-
+     def _parse_admonition(self, admonition: str, section: str) -> List[str]:
+         # type (str, str) -> List[str]
+         lines = self._consume_to_next_section()
+         return self._format_admonition(admonition, lines)
+-
+     def _parse_attribute_docstring(self) -> List[str]:
+         _type, _desc = self._consume_inline_attribute()
+         lines = self._format_field('', '', _desc)
+         if _type:
+             lines.extend(['', ':type: %s' % _type])
+         return lines
+-
+     def _parse_attributes_section(self, section: str) -> List[str]:
+         lines = []
+         for _name, _type, _desc in self._consume_fields():
+@@ -608,7 +588,6 @@ class GoogleDocstring:
+                 if self._opt and 'noindex' in self._opt:
+                     lines.append('   :noindex:')
+                 lines.append('')
+-
+                 fields = self._format_field('', '', _desc)
+                 lines.extend(self._indent(fields, 3))
+                 if _type:
+@@ -618,7 +597,6 @@ class GoogleDocstring:
+         if self._config.napoleon_use_ivar:
+             lines.append('')
+         return lines
+-
+     def _parse_examples_section(self, section: str) -> List[str]:
+         labels = {
+             'example': _('Example'),
+@@ -627,18 +605,15 @@ class GoogleDocstring:
+         use_admonition = self._config.napoleon_use_admonition_for_examples
+         label = labels.get(section.lower(), section)
+         return self._parse_generic_section(label, use_admonition)
+-
+     def _parse_custom_generic_section(self, section: str) -> List[str]:
+         # for now, no admonition for simple custom sections
+         return self._parse_generic_section(section, False)
+-
+     def _parse_usage_section(self, section: str) -> List[str]:
+         header = ['.. rubric:: Usage:', '']
+         block = ['.. code-block:: python', '']
+         lines = self._consume_usage_section()
+         lines = self._indent(lines, 3)
+         return header + block + lines + ['']
+-
+     def _parse_generic_section(self, section: str, use_admonition: bool) -> List[str]:
+         lines = self._strip_empty(self._consume_to_next_section())
+         lines = self._dedent(lines)
+@@ -651,7 +626,6 @@ class GoogleDocstring:
+             return [header, ''] + lines + ['']
+         else:
+             return [header, '']
+-
+     def _parse_keyword_arguments_section(self, section: str) -> List[str]:
+         fields = self._consume_fields()
+         if self._config.napoleon_use_keyword:
+@@ -661,7 +635,6 @@ class GoogleDocstring:
+                 type_role="kwtype")
+         else:
+             return self._format_fields(_('Keyword Arguments'), fields)
+-
+     def _parse_methods_section(self, section: str) -> List[str]:
+         lines = []  # type: List[str]
+         for _name, _type, _desc in self._consume_fields(parse_type=False):
+@@ -672,21 +645,17 @@ class GoogleDocstring:
+                 lines.extend([''] + self._indent(_desc, 3))
+             lines.append('')
+         return lines
+-
+     def _parse_notes_section(self, section: str) -> List[str]:
+         use_admonition = self._config.napoleon_use_admonition_for_notes
+         return self._parse_generic_section(_('Notes'), use_admonition)
+-
+     def _parse_other_parameters_section(self, section: str) -> List[str]:
+         return self._format_fields(_('Other Parameters'), self._consume_fields())
+-
+     def _parse_parameters_section(self, section: str) -> List[str]:
+         fields = self._consume_fields()
+         if self._config.napoleon_use_param:
+             return self._format_docutils_params(fields)
+         else:
+             return self._format_fields(_('Parameters'), fields)
+-
+     def _parse_raises_section(self, section: str) -> List[str]:
+         fields = self._consume_fields(parse_type=False, prefer_type=True)
+         lines = []  # type: List[str]
+@@ -701,11 +670,9 @@ class GoogleDocstring:
+         if lines:
+             lines.append('')
+         return lines
+-
+     def _parse_references_section(self, section: str) -> List[str]:
+         use_admonition = self._config.napoleon_use_admonition_for_references
+         return self._parse_generic_section(_('References'), use_admonition)
+-
+     def _parse_returns_section(self, section: str) -> List[str]:
+         fields = self._consume_returns_section()
+         multi = len(fields) > 1
+@@ -713,14 +680,12 @@ class GoogleDocstring:
+             use_rtype = False
+         else:
+             use_rtype = self._config.napoleon_use_rtype
+-
+         lines = []  # type: List[str]
+         for _name, _type, _desc in fields:
+             if use_rtype:
+                 field = self._format_field(_name, '', _desc)
+             else:
+                 field = self._format_field(_name, _type, _desc)
+-
+             if multi:
+                 if lines:
+                     lines.extend(self._format_block('          * ', field))
+@@ -733,17 +698,13 @@ class GoogleDocstring:
+         if lines and lines[-1]:
+             lines.append('')
+         return lines
+-
+     def _parse_see_also_section(self, section: str) -> List[str]:
+         return self._parse_admonition('seealso', section)
+-
+     def _parse_warns_section(self, section: str) -> List[str]:
+         return self._format_fields(_('Warns'), self._consume_fields())
+-
+     def _parse_yields_section(self, section: str) -> List[str]:
+         fields = self._consume_returns_section()
+         return self._format_fields(_('Yields'), fields)
+-
+     def _partition_field_on_colon(self, line: str) -> Tuple[str, str, str]:
+         before_colon = []
+         after_colon = []
+@@ -761,11 +722,9 @@ class GoogleDocstring:
+                     after_colon.append(source[m.end():])
+                 else:
+                     before_colon.append(source)
+-
+         return ("".join(before_colon).strip(),
+                 colon,
+                 "".join(after_colon).strip())
+-
+     def _qualify_name(self, attr_name: str, klass: "Type") -> str:
+         if klass and '.' not in attr_name:
+             if attr_name.startswith('~'):
+@@ -776,7 +735,6 @@ class GoogleDocstring:
+                 q = klass.__name__
+             return '~%s.%s' % (q, attr_name)
+         return attr_name
+-
+     def _strip_empty(self, lines: List[str]) -> List[str]:
+         if lines:
+             start = -1
+@@ -795,12 +753,9 @@ class GoogleDocstring:
+             if start > 0 or end + 1 < len(lines):
+                 lines = lines[start:end + 1]
+         return lines
+-
+-
+ def _recombine_set_tokens(tokens: List[str]) -> List[str]:
+     token_queue = collections.deque(tokens)
+     keywords = ("optional", "default")
+-
+     def takewhile_set(tokens):
+         open_braces = 0
+         previous_token = None
+@@ -809,50 +764,38 @@ def _recombine_set_tokens(tokens: List[str]) -> List[str]:
+                 token = tokens.popleft()
+             except IndexError:
+                 break
+-
+             if token == ", ":
+                 previous_token = token
+                 continue
+-
+             if not token.strip():
+                 continue
+-
+             if token in keywords:
+                 tokens.appendleft(token)
+                 if previous_token is not None:
+                     tokens.appendleft(previous_token)
+                 break
+-
+             if previous_token is not None:
+                 yield previous_token
+                 previous_token = None
+-
+             if token == "{":
+                 open_braces += 1
+             elif token == "}":
+                 open_braces -= 1
+-
+             yield token
+-
+             if open_braces == 0:
+                 break
+-
+     def combine_set(tokens):
+         while True:
+             try:
+                 token = tokens.popleft()
+             except IndexError:
+                 break
+-
+             if token == "{":
+                 tokens.appendleft("{")
+                 yield "".join(takewhile_set(tokens))
+             else:
+                 yield token
+-
+     return list(combine_set(token_queue))
+-
+-
+ def _tokenize_type_spec(spec: str) -> List[str]:
+     def postprocess(item):
+         if _default_regex.match(item):
+@@ -860,11 +803,9 @@ def _tokenize_type_spec(spec: str) -> List[str]:
+             # can't be separated by anything other than a single space
+             # for now
+             other = item[8:]
+-
+             return [default, " ", other]
+         else:
+             return [item]
+-
+     tokens = list(
+         item
+         for raw_token in _token_regex.split(spec)
+@@ -872,8 +813,6 @@ def _tokenize_type_spec(spec: str) -> List[str]:
+         if item
+     )
+     return tokens
+-
+-
+ def _token_type(token: str, location: str = None) -> str:
+     def is_numeric(token):
+         try:
+@@ -883,7 +822,6 @@ def _token_type(token: str, location: str = None) -> str:
+             return False
+         else:
+             return True
+-
+     if token.startswith(" ") or token.endswith(" "):
+         type_ = "delimiter"
+     elif (
+@@ -929,33 +867,25 @@ def _token_type(token: str, location: str = None) -> str:
+         type_ = "reference"
+     else:
+         type_ = "obj"
+-
+     return type_
+-
+-
+ def _convert_numpy_type_spec(_type: str, location: str = None, translations: dict = {}) -> str:
+     def convert_obj(obj, translations, default_translation):
+         translation = translations.get(obj, obj)
+-
+         # use :class: (the default) only if obj is not a standard singleton
+         if translation in _SINGLETONS and default_translation == ":class:`%s`":
+             default_translation = ":obj:`%s`"
+         elif translation == "..." and default_translation == ":class:`%s`":
+             # allow referencing the builtin ...
+             default_translation = ":obj:`%s <Ellipsis>`"
+-
+         if _xref_regex.match(translation) is None:
+             translation = default_translation % translation
+-
+         return translation
+-
+     tokens = _tokenize_type_spec(_type)
+     combined_tokens = _recombine_set_tokens(tokens)
+     types = [
+         (token, _token_type(token, location))
+         for token in combined_tokens
+     ]
+-
+     converters = {
+         "literal": lambda x: "``%s``" % x,
+         "obj": lambda x: convert_obj(x, translations, ":class:`%s`"),
+@@ -963,15 +893,10 @@ def _convert_numpy_type_spec(_type: str, location: str = None, translations: dic
+         "delimiter": lambda x: x,
+         "reference": lambda x: x,
+     }
+-
+     converted = "".join(converters.get(type_)(token) for token, type_ in types)
+-
+     return converted
+-
+-
+ class NumpyDocstring(GoogleDocstring):
+     """Convert NumPy style docstrings to reStructuredText.
+-
+     Parameters
+     ----------
+     docstring : :obj:`str` or :obj:`list` of :obj:`str`
+@@ -981,8 +906,6 @@ class NumpyDocstring(GoogleDocstring):
+         The configuration settings to use. If not given, defaults to the
+         config object on `app`; or if `app` is not given defaults to the
+         a new :class:`sphinx.ext.napoleon.Config` object.
+-
+-
+     Other Parameters
+     ----------------
+     app : :class:`sphinx.application.Sphinx`, optional
+@@ -1000,8 +923,6 @@ class NumpyDocstring(GoogleDocstring):
+         inherited_members, undoc_members, show_inheritance and noindex that
+         are True if the flag option of same name was given to the auto
+         directive.
+-
+-
+     Example
+     -------
+     >>> from sphinx.ext.napoleon import Config
+@@ -1034,59 +955,46 @@ class NumpyDocstring(GoogleDocstring):
+     :returns: Description of return value.
+     :rtype: str
+     <BLANKLINE>
+-
+     Methods
+     -------
+     __str__()
+         Return the parsed docstring in reStructuredText format.
+-
+         Returns
+         -------
+         str
+             UTF-8 encoded version of the docstring.
+-
+     __unicode__()
+         Return the parsed docstring in reStructuredText format.
+-
+         Returns
+         -------
+         unicode
+             Unicode version of the docstring.
+-
+     lines()
+         Return the parsed lines of the docstring in reStructuredText format.
+-
+         Returns
+         -------
+         list(str)
+             The lines of the docstring in a list.
+-
+     """
+     def __init__(self, docstring: Union[str, List[str]], config: SphinxConfig = None,
+                  app: Sphinx = None, what: str = '', name: str = '',
+                  obj: Any = None, options: Any = None) -> None:
+         self._directive_sections = ['.. index::']
+         super().__init__(docstring, config, app, what, name, obj, options)
+-
+     def _get_location(self) -> str:
+         filepath = inspect.getfile(self._obj) if self._obj is not None else None
+         name = self._name
+-
+         if filepath is None and name is None:
+             return None
+         elif filepath is None:
+             filepath = ""
+-
+         return ":".join([filepath, "docstring of %s" % name])
+-
+     def _escape_args_and_kwargs(self, name: str) -> str:
+         func = super()._escape_args_and_kwargs
+-
+         if ", " in name:
+             return ", ".join(func(param) for param in name.split(", "))
+         else:
+             return func(name)
+-
+     def _consume_field(self, parse_type: bool = True, prefer_type: bool = False
+                        ) -> Tuple[str, str, List[str]]:
+         line = next(self._line_iter)
+@@ -1101,24 +1009,20 @@ class NumpyDocstring(GoogleDocstring):
+             location=self._get_location(),
+             translations=self._config.napoleon_type_aliases or {},
+         )
+-
+         if prefer_type and not _type:
+             _type, _name = _name, _type
+         indent = self._get_indent(line) + 1
+         _desc = self._dedent(self._consume_indented_block(indent))
+         _desc = self.__class__(_desc, self._config).lines()
+         return _name, _type, _desc
+-
+     def _consume_returns_section(self) -> List[Tuple[str, str, List[str]]]:
+         return self._consume_fields(prefer_type=True)
+-
+     def _consume_section_header(self) -> str:
+         section = next(self._line_iter)
+         if not _directive_regex.match(section):
+             # Consume the header underline
+             next(self._line_iter)
+         return section
+-
+     def _is_section_break(self) -> bool:
+         line1, line2 = self._line_iter.peek(2)
+         return (not self._line_iter.has_next() or
+@@ -1127,7 +1031,6 @@ class NumpyDocstring(GoogleDocstring):
+                 (self._is_in_section and
+                     line1 and
+                     not self._is_indented(line1, self._section_indent)))
+-
+     def _is_section_header(self) -> bool:
+         section, underline = self._line_iter.peek(2)
+         section = section.lower()
+@@ -1139,28 +1042,23 @@ class NumpyDocstring(GoogleDocstring):
+                     if section.startswith(directive_section):
+                         return True
+         return False
+-
+     def _parse_see_also_section(self, section: str) -> List[str]:
+         lines = self._consume_to_next_section()
+         try:
+             return self._parse_numpydoc_see_also_section(lines)
+         except ValueError:
+             return self._format_admonition('seealso', lines)
+-
+     def _parse_numpydoc_see_also_section(self, content: List[str]) -> List[str]:
+         """
+         Derived from the NumpyDoc implementation of _parse_see_also.
+-
+         See Also
+         --------
+         func_name : Descriptive text
+             continued text
+         another_func_name : Descriptive text
+         func_name1, func_name2, :meth:`func_name`, func_name3
+-
+         """
+         items = []
+-
+         def parse_item_name(text: str) -> Tuple[str, str]:
+             """Match ':role:`name`' or 'name'"""
+             m = self._name_rgx.match(text)
+@@ -1171,21 +1069,17 @@ class NumpyDocstring(GoogleDocstring):
+                 else:
+                     return g[2], g[1]
+             raise ValueError("%s is not a item name" % text)
+-
+         def push_item(name: str, rest: List[str]) -> None:
+             if not name:
+                 return
+             name, role = parse_item_name(name)
+             items.append((name, list(rest), role))
+             del rest[:]
+-
+         current_func = None
+         rest = []  # type: List[str]
+-
+         for line in content:
+             if not line.strip():
+                 continue
+-
+             m = self._name_rgx.match(line)
+             if m and line[m.end():].strip().startswith(':'):
+                 push_item(current_func, rest)
+@@ -1205,10 +1099,8 @@ class NumpyDocstring(GoogleDocstring):
+             elif current_func is not None:
+                 rest.append(line.strip())
+         push_item(current_func, rest)
+-
+         if not items:
+             return []
+-
+         roles = {
+             'method': 'meth',
+             'meth': 'meth',
+@@ -1251,5 +1143,4 @@ class NumpyDocstring(GoogleDocstring):
+             else:
+                 last_had_desc = False
+         lines += ['']
+-
+         return self._format_admonition('seealso', lines)
+2026-12-10 14:52:53,624 - INFO - Eval script for sphinx-doc__sphinx-8056 written to logs/run_evaluation/20261210-110257/hosted_vllm__glm-4.7-flash/sphinx-doc__sphinx-8056/eval.sh; copying to container...
+2026-12-10 14:52:55,731 - INFO - Test runtime: 2.07 seconds
+2026-12-10 14:52:55,731 - INFO - Test output for sphinx-doc__sphinx-8056 written to logs/run_evaluation/20261210-110257/hosted_vllm__glm-4.7-flash/sphinx-doc__sphinx-8056/test_output.txt
+2026-12-10 14:52:55,768 - INFO - Git diff after:
+diff --git a/sphinx/ext/napoleon/docstring.py b/sphinx/ext/napoleon/docstring.py
+index b3daa06f1..787ccffbd 100644
+--- a/sphinx/ext/napoleon/docstring.py
++++ b/sphinx/ext/napoleon/docstring.py
+@@ -258,6 +258,7 @@ class GoogleDocstring:
+                 _type = match.group(2)
+ 
+         _name = self._escape_args_and_kwargs(_name)
++        _type = self._escape_args_and_kwargs(_type)
+ 
+         if prefer_type and not _type:
+             _type, _name = _name, _type
+@@ -274,8 +275,22 @@ class GoogleDocstring:
+             _name, _type, _desc = self._consume_field(parse_type, prefer_type)
+             if _name or _type or _desc:
+                 fields.append((_name, _type, _desc,))
++                # Handle multiple parameters on one line by splitting them
++                if parse_type and ',' in _name:
++                    # Multiple parameter names like "x1, x2"
++                    new_fields = []
++                    for _name_split in _name.split(','):
++                        new_fields.append((_name_split.strip(), _type, _desc))
++                    fields.extend(new_fields)
++                elif parse_type and ',' in _type:
++                    # Multiple parameter types like "x1, x2 : array_like, optional"
++                    new_fields = []
++                    for _name_split, _type_split in zip(_name.split(','), _type.split(',')):
++                        new_fields.append((_name_split.strip(), _type_split.strip(), _desc))
++                    fields.extend(new_fields)
++                else:
++                    fields.append((_name, _type, _desc,))
+         return fields
+-
+     def _consume_inline_attribute(self) -> Tuple[str, List[str]]:
+         line = next(self._line_iter)
+         _type, colon, _desc = self._partition_field_on_colon(line)
+@@ -285,68 +300,56 @@ class GoogleDocstring:
+         _descs = [_desc] + self._dedent(self._consume_to_end())
+         _descs = self.__class__(_descs, self._config).lines()
+         return _type, _descs
+-
+     def _consume_returns_section(self) -> List[Tuple[str, str, List[str]]]:
+         lines = self._dedent(self._consume_to_next_section())
+         if lines:
+             before, colon, after = self._partition_field_on_colon(lines[0])
+             _name, _type, _desc = '', '', lines
+-
+             if colon:
+                 if after:
+                     _desc = [after] + lines[1:]
+                 else:
+                     _desc = lines[1:]
+-
+                 _type = before
+-
+             _desc = self.__class__(_desc, self._config).lines()
+             return [(_name, _type, _desc,)]
+         else:
+             return []
+-
+     def _consume_usage_section(self) -> List[str]:
+         lines = self._dedent(self._consume_to_next_section())
+         return lines
+-
+     def _consume_section_header(self) -> str:
+         section = next(self._line_iter)
+         stripped_section = section.strip(':')
+         if stripped_section.lower() in self._sections:
+             section = stripped_section
+         return section
+-
+     def _consume_to_end(self) -> List[str]:
+         lines = []
+         while self._line_iter.has_next():
+             lines.append(next(self._line_iter))
+         return lines
+-
+     def _consume_to_next_section(self) -> List[str]:
+         self._consume_empty()
+         lines = []
+         while not self._is_section_break():
+             lines.append(next(self._line_iter))
+         return lines + self._consume_empty()
+-
+     def _dedent(self, lines: List[str], full: bool = False) -> List[str]:
+         if full:
+             return [line.lstrip() for line in lines]
+         else:
+             min_indent = self._get_min_indent(lines)
+             return [line[min_indent:] for line in lines]
+-
+     def _escape_args_and_kwargs(self, name: str) -> str:
+         if name.endswith('_') and getattr(self._config, 'strip_signature_backslash', False):
+             name = name[:-1] + r'\_'
+-
+         if name[:2] == '**':
+             return r'\*\*' + name[2:]
+         elif name[:1] == '*':
+             return r'\*' + name[1:]
+         else:
+             return name
+-
+     def _fix_field_desc(self, desc: List[str]) -> List[str]:
+         if self._is_list(desc):
+             desc = [''] + desc
+@@ -359,7 +362,6 @@ class GoogleDocstring:
+             else:
+                 desc = ['', desc[0]] + self._indent(desc_block, 4)
+         return desc
+-
+     def _format_admonition(self, admonition: str, lines: List[str]) -> List[str]:
+         lines = self._strip_empty(lines)
+         if len(lines) == 1:
+@@ -369,7 +371,6 @@ class GoogleDocstring:
+             return ['.. %s::' % admonition, ''] + lines + ['']
+         else:
+             return ['.. %s::' % admonition, '']
+-
+     def _format_block(self, prefix: str, lines: List[str], padding: str = None) -> List[str]:
+         if lines:
+             if padding is None:
+@@ -385,7 +386,6 @@ class GoogleDocstring:
+             return result_lines
+         else:
+             return [prefix]
+-
+     def _format_docutils_params(self, fields: List[Tuple[str, str, List[str]]],
+                                 field_role: str = 'param', type_role: str = 'type'
+                                 ) -> List[str]:
+@@ -398,11 +398,9 @@ class GoogleDocstring:
+                 lines.extend(self._format_block(field, _desc))
+             else:
+                 lines.append(':%s %s:' % (field_role, _name))
+-
+             if _type:
+                 lines.append(':%s %s: %s' % (type_role, _name, _type))
+         return lines + ['']
+-
+     def _format_field(self, _name: str, _type: str, _desc: List[str]) -> List[str]:
+         _desc = self._strip_empty(_desc)
+         has_desc = any(_desc)
+@@ -422,7 +420,6 @@ class GoogleDocstring:
+                 field = '*%s*%s' % (_type, separator)
+         else:
+             field = ''
+-
+         if has_desc:
+             _desc = self._fix_field_desc(_desc)
+             if _desc[0]:
+@@ -431,7 +428,6 @@ class GoogleDocstring:
+                 return [field] + _desc
+         else:
+             return [field]
+-
+     def _format_fields(self, field_type: str, fields: List[Tuple[str, str, List[str]]]
+                        ) -> List[str]:
+         field_type = ':%s:' % field_type.strip()
+@@ -450,7 +446,6 @@ class GoogleDocstring:
+         if lines and lines[-1]:
+             lines.append('')
+         return lines
+-
+     def _get_current_indent(self, peek_ahead: int = 0) -> int:
+         line = self._line_iter.peek(peek_ahead + 1)[peek_ahead]
+         while line != self._line_iter.sentinel:
+@@ -459,19 +454,16 @@ class GoogleDocstring:
+             peek_ahead += 1
+             line = self._line_iter.peek(peek_ahead + 1)[peek_ahead]
+         return 0
+-
+     def _get_indent(self, line: str) -> int:
+         for i, s in enumerate(line):
+             if not s.isspace():
+                 return i
+         return len(line)
+-
+     def _get_initial_indent(self, lines: List[str]) -> int:
+         for line in lines:
+             if line:
+                 return self._get_indent(line)
+         return 0
+-
+     def _get_min_indent(self, lines: List[str]) -> int:
+         min_indent = None
+         for line in lines:
+@@ -482,10 +474,8 @@ class GoogleDocstring:
+                 elif indent < min_indent:
+                     min_indent = indent
+         return min_indent or 0
+-
+     def _indent(self, lines: List[str], n: int = 4) -> List[str]:
+         return [(' ' * n) + line for line in lines]
+-
+     def _is_indented(self, line: str, indent: int = 1) -> bool:
+         for i, s in enumerate(line):
+             if i >= indent:
+@@ -493,7 +483,6 @@ class GoogleDocstring:
+             elif not s.isspace():
+                 return False
+         return False
+-
+     def _is_list(self, lines: List[str]) -> bool:
+         if not lines:
+             return False
+@@ -510,7 +499,6 @@ class GoogleDocstring:
+                 next_indent = self._get_indent(line)
+                 break
+         return next_indent > indent
+-
+     def _is_section_header(self) -> bool:
+         section = self._line_iter.peek().lower()
+         match = _google_section_regex.match(section)
+@@ -524,7 +512,6 @@ class GoogleDocstring:
+                     if section.startswith(directive_section):
+                         return True
+         return False
+-
+     def _is_section_break(self) -> bool:
+         line = self._line_iter.peek()
+         return (not self._line_iter.has_next() or
+@@ -532,7 +519,6 @@ class GoogleDocstring:
+                 (self._is_in_section and
+                     line and
+                     not self._is_indented(line, self._section_indent)))
+-
+     def _load_custom_sections(self) -> None:
+         if self._config.napoleon_custom_sections is not None:
+             for entry in self._config.napoleon_custom_sections:
+@@ -547,10 +533,8 @@ class GoogleDocstring:
+                     self._sections[entry[0].lower()] = \
+                         self._sections.get(entry[1].lower(),
+                                            self._parse_custom_generic_section)
+-
+     def _parse(self) -> None:
+         self._parsed_lines = self._consume_empty()
+-
+         if self._name and self._what in ('attribute', 'data', 'property'):
+             # Implicit stop using StopIteration no longer allowed in
+             # Python 3.7; see PEP 479
+@@ -561,7 +545,6 @@ class GoogleDocstring:
+                 pass
+             self._parsed_lines.extend(res)
+             return
+-
+         while self._line_iter.has_next():
+             if self._is_section_header():
+                 try:
+@@ -581,19 +564,16 @@ class GoogleDocstring:
+                 else:
+                     lines = self._consume_to_next_section()
+             self._parsed_lines.extend(lines)
+-
+     def _parse_admonition(self, admonition: str, section: str) -> List[str]:
+         # type (str, str) -> List[str]
+         lines = self._consume_to_next_section()
+         return self._format_admonition(admonition, lines)
+-
+     def _parse_attribute_docstring(self) -> List[str]:
+         _type, _desc = self._consume_inline_attribute()
+         lines = self._format_field('', '', _desc)
+         if _type:
+             lines.extend(['', ':type: %s' % _type])
+         return lines
+-
+     def _parse_attributes_section(self, section: str) -> List[str]:
+         lines = []
+         for _name, _type, _desc in self._consume_fields():
+@@ -608,7 +588,6 @@ class GoogleDocstring:
+                 if self._opt and 'noindex' in self._opt:
+                     lines.append('   :noindex:')
+                 lines.append('')
+-
+                 fields = self._format_field('', '', _desc)
+                 lines.extend(self._indent(fields, 3))
+                 if _type:
+@@ -618,7 +597,6 @@ class GoogleDocstring:
+         if self._config.napoleon_use_ivar:
+             lines.append('')
+         return lines
+-
+     def _parse_examples_section(self, section: str) -> List[str]:
+         labels = {
+             'example': _('Example'),
+@@ -627,18 +605,15 @@ class GoogleDocstring:
+         use_admonition = self._config.napoleon_use_admonition_for_examples
+         label = labels.get(section.lower(), section)
+         return self._parse_generic_section(label, use_admonition)
+-
+     def _parse_custom_generic_section(self, section: str) -> List[str]:
+         # for now, no admonition for simple custom sections
+         return self._parse_generic_section(section, False)
+-
+     def _parse_usage_section(self, section: str) -> List[str]:
+         header = ['.. rubric:: Usage:', '']
+         block = ['.. code-block:: python', '']
+         lines = self._consume_usage_section()
+         lines = self._indent(lines, 3)
+         return header + block + lines + ['']
+-
+     def _parse_generic_section(self, section: str, use_admonition: bool) -> List[str]:
+         lines = self._strip_empty(self._consume_to_next_section())
+         lines = self._dedent(lines)
+@@ -651,7 +626,6 @@ class GoogleDocstring:
+             return [header, ''] + lines + ['']
+         else:
+             return [header, '']
+-
+     def _parse_keyword_arguments_section(self, section: str) -> List[str]:
+         fields = self._consume_fields()
+         if self._config.napoleon_use_keyword:
+@@ -661,7 +635,6 @@ class GoogleDocstring:
+                 type_role="kwtype")
+         else:
+             return self._format_fields(_('Keyword Arguments'), fields)
+-
+     def _parse_methods_section(self, section: str) -> List[str]:
+         lines = []  # type: List[str]
+         for _name, _type, _desc in self._consume_fields(parse_type=False):
+@@ -672,21 +645,17 @@ class GoogleDocstring:
+                 lines.extend([''] + self._indent(_desc, 3))
+             lines.append('')
+         return lines
+-
+     def _parse_notes_section(self, section: str) -> List[str]:
+         use_admonition = self._config.napoleon_use_admonition_for_notes
+         return self._parse_generic_section(_('Notes'), use_admonition)
+-
+     def _parse_other_parameters_section(self, section: str) -> List[str]:
+         return self._format_fields(_('Other Parameters'), self._consume_fields())
+-
+     def _parse_parameters_section(self, section: str) -> List[str]:
+         fields = self._consume_fields()
+         if self._config.napoleon_use_param:
+             return self._format_docutils_params(fields)
+         else:
+             return self._format_fields(_('Parameters'), fields)
+-
+     def _parse_raises_section(self, section: str) -> List[str]:
+         fields = self._consume_fields(parse_type=False, prefer_type=True)
+         lines = []  # type: List[str]
+@@ -701,11 +670,9 @@ class GoogleDocstring:
+         if lines:
+             lines.append('')
+         return lines
+-
+     def _parse_references_section(self, section: str) -> List[str]:
+         use_admonition = self._config.napoleon_use_admonition_for_references
+         return self._parse_generic_section(_('References'), use_admonition)
+-
+     def _parse_returns_section(self, section: str) -> List[str]:
+         fields = self._consume_returns_section()
+         multi = len(fields) > 1
+@@ -713,14 +680,12 @@ class GoogleDocstring:
+             use_rtype = False
+         else:
+             use_rtype = self._config.napoleon_use_rtype
+-
+         lines = []  # type: List[str]
+         for _name, _type, _desc in fields:
+             if use_rtype:
+                 field = self._format_field(_name, '', _desc)
+             else:
+                 field = self._format_field(_name, _type, _desc)
+-
+             if multi:
+                 if lines:
+                     lines.extend(self._format_block('          * ', field))
+@@ -733,17 +698,13 @@ class GoogleDocstring:
+         if lines and lines[-1]:
+             lines.append('')
+         return lines
+-
+     def _parse_see_also_section(self, section: str) -> List[str]:
+         return self._parse_admonition('seealso', section)
+-
+     def _parse_warns_section(self, section: str) -> List[str]:
+         return self._format_fields(_('Warns'), self._consume_fields())
+-
+     def _parse_yields_section(self, section: str) -> List[str]:
+         fields = self._consume_returns_section()
+         return self._format_fields(_('Yields'), fields)
+-
+     def _partition_field_on_colon(self, line: str) -> Tuple[str, str, str]:
+         before_colon = []
+         after_colon = []
+@@ -761,11 +722,9 @@ class GoogleDocstring:
+                     after_colon.append(source[m.end():])
+                 else:
+                     before_colon.append(source)
+-
+         return ("".join(before_colon).strip(),
+                 colon,
+                 "".join(after_colon).strip())
+-
+     def _qualify_name(self, attr_name: str, klass: "Type") -> str:
+         if klass and '.' not in attr_name:
+             if attr_name.startswith('~'):
+@@ -776,7 +735,6 @@ class GoogleDocstring:
+                 q = klass.__name__
+             return '~%s.%s' % (q, attr_name)
+         return attr_name
+-
+     def _strip_empty(self, lines: List[str]) -> List[str]:
+         if lines:
+             start = -1
+@@ -795,12 +753,9 @@ class GoogleDocstring:
+             if start > 0 or end + 1 < len(lines):
+                 lines = lines[start:end + 1]
+         return lines
+-
+-
+ def _recombine_set_tokens(tokens: List[str]) -> List[str]:
+     token_queue = collections.deque(tokens)
+     keywords = ("optional", "default")
+-
+     def takewhile_set(tokens):
+         open_braces = 0
+         previous_token = None
+@@ -809,50 +764,38 @@ def _recombine_set_tokens(tokens: List[str]) -> List[str]:
+                 token = tokens.popleft()
+             except IndexError:
+                 break
+-
+             if token == ", ":
+                 previous_token = token
+                 continue
+-
+             if not token.strip():
+                 continue
+-
+             if token in keywords:
+                 tokens.appendleft(token)
+                 if previous_token is not None:
+                     tokens.appendleft(previous_token)
+                 break
+-
+             if previous_token is not None:
+                 yield previous_token
+                 previous_token = None
+-
+             if token == "{":
+                 open_braces += 1
+             elif token == "}":
+                 open_braces -= 1
+-
+             yield token
+-
+             if open_braces == 0:
+                 break
+-
+     def combine_set(tokens):
+         while True:
+             try:
+                 token = tokens.popleft()
+             except IndexError:
+                 break
+-
+             if token == "{":
+                 tokens.appendleft("{")
+                 yield "".join(takewhile_set(tokens))
+             else:
+                 yield token
+-
+     return list(combine_set(token_queue))
+-
+-
+ def _tokenize_type_spec(spec: str) -> List[str]:
+     def postprocess(item):
+         if _default_regex.match(item):
+@@ -860,11 +803,9 @@ def _tokenize_type_spec(spec: str) -> List[str]:
+             # can't be separated by anything other than a single space
+             # for now
+             other = item[8:]
+-
+             return [default, " ", other]
+         else:
+             return [item]
+-
+     tokens = list(
+         item
+         for raw_token in _token_regex.split(spec)
+@@ -872,8 +813,6 @@ def _tokenize_type_spec(spec: str) -> List[str]:
+         if item
+     )
+     return tokens
+-
+-
+ def _token_type(token: str, location: str = None) -> str:
+     def is_numeric(token):
+         try:
+@@ -883,7 +822,6 @@ def _token_type(token: str, location: str = None) -> str:
+             return False
+         else:
+             return True
+-
+     if token.startswith(" ") or token.endswith(" "):
+         type_ = "delimiter"
+     elif (
+@@ -929,33 +867,25 @@ def _token_type(token: str, location: str = None) -> str:
+         type_ = "reference"
+     else:
+         type_ = "obj"
+-
+     return type_
+-
+-
+ def _convert_numpy_type_spec(_type: str, location: str = None, translations: dict = {}) -> str:
+     def convert_obj(obj, translations, default_translation):
+         translation = translations.get(obj, obj)
+-
+         # use :class: (the default) only if obj is not a standard singleton
+         if translation in _SINGLETONS and default_translation == ":class:`%s`":
+             default_translation = ":obj:`%s`"
+         elif translation == "..." and default_translation == ":class:`%s`":
+             # allow referencing the builtin ...
+             default_translation = ":obj:`%s <Ellipsis>`"
+-
+         if _xref_regex.match(translation) is None:
+             translation = default_translation % translation
+-
+         return translation
+-
+     tokens = _tokenize_type_spec(_type)
+     combined_tokens = _recombine_set_tokens(tokens)
+     types = [
+         (token, _token_type(token, location))
+         for token in combined_tokens
+     ]
+-
+     converters = {
+         "literal": lambda x: "``%s``" % x,
+         "obj": lambda x: convert_obj(x, translations, ":class:`%s`"),
+@@ -963,15 +893,10 @@ def _convert_numpy_type_spec(_type: str, location: str = None, translations: dic
+         "delimiter": lambda x: x,
+         "reference": lambda x: x,
+     }
+-
+     converted = "".join(converters.get(type_)(token) for token, type_ in types)
+-
+     return converted
+-
+-
+ class NumpyDocstring(GoogleDocstring):
+     """Convert NumPy style docstrings to reStructuredText.
+-
+     Parameters
+     ----------
+     docstring : :obj:`str` or :obj:`list` of :obj:`str`
+@@ -981,8 +906,6 @@ class NumpyDocstring(GoogleDocstring):
+         The configuration settings to use. If not given, defaults to the
+         config object on `app`; or if `app` is not given defaults to the
+         a new :class:`sphinx.ext.napoleon.Config` object.
+-
+-
+     Other Parameters
+     ----------------
+     app : :class:`sphinx.application.Sphinx`, optional
+@@ -1000,8 +923,6 @@ class NumpyDocstring(GoogleDocstring):
+         inherited_members, undoc_members, show_inheritance and noindex that
+         are True if the flag option of same name was given to the auto
+         directive.
+-
+-
+     Example
+     -------
+     >>> from sphinx.ext.napoleon import Config
+@@ -1034,59 +955,46 @@ class NumpyDocstring(GoogleDocstring):
+     :returns: Description of return value.
+     :rtype: str
+     <BLANKLINE>
+-
+     Methods
+     -------
+     __str__()
+         Return the parsed docstring in reStructuredText format.
+-
+         Returns
+         -------
+         str
+             UTF-8 encoded version of the docstring.
+-
+     __unicode__()
+         Return the parsed docstring in reStructuredText format.
+-
+         Returns
+         -------
+         unicode
+             Unicode version of the docstring.
+-
+     lines()
+         Return the parsed lines of the docstring in reStructuredText format.
+-
+         Returns
+         -------
+         list(str)
+             The lines of the docstring in a list.
+-
+     """
+     def __init__(self, docstring: Union[str, List[str]], config: SphinxConfig = None,
+                  app: Sphinx = None, what: str = '', name: str = '',
+                  obj: Any = None, options: Any = None) -> None:
+         self._directive_sections = ['.. index::']
+         super().__init__(docstring, config, app, what, name, obj, options)
+-
+     def _get_location(self) -> str:
+         filepath = inspect.getfile(self._obj) if self._obj is not None else None
+         name = self._name
+-
+         if filepath is None and name is None:
+             return None
+         elif filepath is None:
+             filepath = ""
+-
+         return ":".join([filepath, "docstring of %s" % name])
+-
+     def _escape_args_and_kwargs(self, name: str) -> str:
+         func = super()._escape_args_and_kwargs
+-
+         if ", " in name:
+             return ", ".join(func(param) for param in name.split(", "))
+         else:
+             return func(name)
+-
+     def _consume_field(self, parse_type: bool = True, prefer_type: bool = False
+                        ) -> Tuple[str, str, List[str]]:
+         line = next(self._line_iter)
+@@ -1101,24 +1009,20 @@ class NumpyDocstring(GoogleDocstring):
+             location=self._get_location(),
+             translations=self._config.napoleon_type_aliases or {},
+         )
+-
+         if prefer_type and not _type:
+             _type, _name = _name, _type
+         indent = self._get_indent(line) + 1
+         _desc = self._dedent(self._consume_indented_block(indent))
+         _desc = self.__class__(_desc, self._config).lines()
+         return _name, _type, _desc
+-
+     def _consume_returns_section(self) -> List[Tuple[str, str, List[str]]]:
+         return self._consume_fields(prefer_type=True)
+-
+     def _consume_section_header(self) -> str:
+         section = next(self._line_iter)
+         if not _directive_regex.match(section):
+             # Consume the header underline
+             next(self._line_iter)
+         return section
+-
+     def _is_section_break(self) -> bool:
+         line1, line2 = self._line_iter.peek(2)
+         return (not self._line_iter.has_next() or
+@@ -1127,7 +1031,6 @@ class NumpyDocstring(GoogleDocstring):
+                 (self._is_in_section and
+                     line1 and
+                     not self._is_indented(line1, self._section_indent)))
+-
+     def _is_section_header(self) -> bool:
+         section, underline = self._line_iter.peek(2)
+         section = section.lower()
+@@ -1139,28 +1042,23 @@ class NumpyDocstring(GoogleDocstring):
+                     if section.startswith(directive_section):
+                         return True
+         return False
+-
+     def _parse_see_also_section(self, section: str) -> List[str]:
+         lines = self._consume_to_next_section()
+         try:
+             return self._parse_numpydoc_see_also_section(lines)
+         except ValueError:
+             return self._format_admonition('seealso', lines)
+-
+     def _parse_numpydoc_see_also_section(self, content: List[str]) -> List[str]:
+         """
+         Derived from the NumpyDoc implementation of _parse_see_also.
+-
+         See Also
+         --------
+         func_name : Descriptive text
+             continued text
+         another_func_name : Descriptive text
+         func_name1, func_name2, :meth:`func_name`, func_name3
+-
+         """
+         items = []
+-
+         def parse_item_name(text: str) -> Tuple[str, str]:
+             """Match ':role:`name`' or 'name'"""
+             m = self._name_rgx.match(text)
+@@ -1171,21 +1069,17 @@ class NumpyDocstring(GoogleDocstring):
+                 else:
+                     return g[2], g[1]
+             raise ValueError("%s is not a item name" % text)
+-
+         def push_item(name: str, rest: List[str]) -> None:
+             if not name:
+                 return
+             name, role = parse_item_name(name)
+             items.append((name, list(rest), role))
+             del rest[:]
+-
+         current_func = None
+         rest = []  # type: List[str]
+-
+         for line in content:
+             if not line.strip():
+                 continue
+-
+             m = self._name_rgx.match(line)
+             if m and line[m.end():].strip().startswith(':'):
+                 push_item(current_func, rest)
+@@ -1205,10 +1099,8 @@ class NumpyDocstring(GoogleDocstring):
+             elif current_func is not None:
+                 rest.append(line.strip())
+         push_item(current_func, rest)
+-
+         if not items:
+             return []
+-
+         roles = {
+             'method': 'meth',
+             'meth': 'meth',
+@@ -1251,5 +1143,4 @@ class NumpyDocstring(GoogleDocstring):
+             else:
+                 last_had_desc = False
+         lines += ['']
+-
+         return self._format_admonition('seealso', lines)
+2026-12-10 14:52:55,768 - INFO - Grading answer for sphinx-doc__sphinx-8056...
+2026-12-10 14:52:55,774 - INFO - report: {'sphinx-doc__sphinx-8056': {'patch_is_None': False, 'patch_exists': True, 'patch_successfully_applied': True, 'resolved': False, 'infra_failure': False, 'tests_status': {'FAIL_TO_PASS': {'success': [], 'failure': ['tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_multiple_parameters']}, 'PASS_TO_PASS': {'success': ['tests/test_ext_napoleon_docstring.py::InlineAttributeTest::test_class_data_member', 'tests/test_ext_napoleon_docstring.py::InlineAttributeTest::test_class_data_member_inline', 'tests/test_ext_napoleon_docstring.py::InlineAttributeTest::test_class_data_member_inline_no_type', 'tests/test_ext_napoleon_docstring.py::InlineAttributeTest::test_class_data_member_inline_ref_in_type', 'tests/test_ext_napoleon_docstring.py::GoogleDocstringTest::test_code_block_in_returns_section', 'tests/test_ext_napoleon_docstring.py::GoogleDocstringTest::test_colon_in_return_type', 'tests/test_ext_napoleon_docstring.py::GoogleDocstringTest::test_section_header_formatting', 'tests/test_ext_napoleon_docstring.py::GoogleDocstringTest::test_sphinx_admonitions', 'tests/test_ext_napoleon_docstring.py::GoogleDocstringTest::test_xrefs_in_return_type', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_convert_numpy_type_spec', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_recombine_set_tokens', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_recombine_set_tokens_invalid', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_section_header_underline_length', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_see_also_refs', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_sphinx_admonitions', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_token_type', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_tokenize_type_spec', 'tests/test_ext_napoleon_docstring.py::TestNumpyDocstring::test_escape_args_and_kwargs[x,', 'tests/test_ext_napoleon_docstring.py::TestNumpyDocstring::test_escape_args_and_kwargs[*args,', 'tests/test_ext_napoleon_docstring.py::TestNumpyDocstring::test_escape_args_and_kwargs[*x,'], 'failure': ['tests/test_ext_napoleon_docstring.py::NamedtupleSubclassTest::test_attributes_docstring', 'tests/test_ext_napoleon_docstring.py::GoogleDocstringTest::test_attributes_with_class_reference', 'tests/test_ext_napoleon_docstring.py::GoogleDocstringTest::test_custom_generic_sections', 'tests/test_ext_napoleon_docstring.py::GoogleDocstringTest::test_docstrings', 'tests/test_ext_napoleon_docstring.py::GoogleDocstringTest::test_keywords_with_types', 'tests/test_ext_napoleon_docstring.py::GoogleDocstringTest::test_kwargs_in_arguments', 'tests/test_ext_napoleon_docstring.py::GoogleDocstringTest::test_list_in_parameter_description', 'tests/test_ext_napoleon_docstring.py::GoogleDocstringTest::test_noindex', 'tests/test_ext_napoleon_docstring.py::GoogleDocstringTest::test_parameters_with_class_reference', 'tests/test_ext_napoleon_docstring.py::GoogleDocstringTest::test_raises_types', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_colon_in_return_type', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_docstrings', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_list_in_parameter_description', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_parameter_types', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_parameters_with_class_reference', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_parameters_without_class_reference', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_raises_types', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_underscore_in_attribute', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_underscore_in_attribute_strip_signature_backslash', 'tests/test_ext_napoleon_docstring.py::NumpyDocstringTest::test_xrefs_in_return_type']}, 'FAIL_TO_FAIL': {'success': [], 'failure': []}, 'PASS_TO_FAIL': {'success': [], 'failure': []}}}}
+Result for sphinx-doc__sphinx-8056: resolved: False
+2026-12-10 14:52:55,774 - INFO - Attempting to stop container sweb.eval.sphinx-doc__sphinx-8056.20261210-110257...
+2026-12-10 14:53:11,039 - INFO - Container sweb.eval.sphinx-doc__sphinx-8056.20261210-110257 stopped successfully.
+2026-12-10 14:53:11,039 - INFO - Attempting to remove container sweb.eval.sphinx-doc__sphinx-8056.20261210-110257...
+2026-12-10 14:53:11,065 - INFO - Container sweb.eval.sphinx-doc__sphinx-8056.20261210-110257 removed successfully.
