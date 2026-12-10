@@ -1,0 +1,126 @@
+2026-12-10 17:11:18,306 - INFO - Creating container for django__django-11885...
+2026-12-10 17:11:18,416 - INFO - Container for django__django-11885 created: 551324d8d6b1541f1c0ece137089c7a0e10cd4e66c9944d2df3f2553d313da46
+2026-12-10 17:11:18,636 - INFO - Container for django__django-11885 started: 551324d8d6b1541f1c0ece137089c7a0e10cd4e66c9944d2df3f2553d313da46
+2026-12-10 17:11:18,636 - INFO - Intermediate patch for django__django-11885 written to logs/run_evaluation/20261210-170322/hosted_vllm__nemotron-3.5-bolt-e4b/django__django-11885/patch.diff, now applying to container...
+2026-12-10 17:11:18,716 - INFO - >>>>> Applied Patch:
+Checking patch django/db/models/deletion.py...
+Applied patch django/db/models/deletion.py cleanly.
+
+2026-12-10 17:11:19,151 - INFO - Git diff before:
+diff --git a/django/db/models/deletion.py b/django/db/models/deletion.py
+index ae82d26340..efd405d6db 100644
+--- a/django/db/models/deletion.py
++++ b/django/db/models/deletion.py
+@@ -123,7 +123,7 @@ class Collector:
+             signals.post_delete.has_listeners(model)
+         )
+ 
+-    def can_fast_delete(self, objs, from_field=None):
++    def can_fast_delete(self, objs, from_field=None, relations=None):
+         """
+         Determine if the objects in the given queryset-like or single object
+         can be fast-deleted. This can be done if there are no cascades, no
+@@ -293,7 +293,39 @@ class Collector:
+         deleted_counter = Counter()
+ 
+         # Optimize for the case with a single obj and no dependencies
++        # --- OR Query Aggregation Logic --
++        if len(self.data) == 1 and len(instances) == 1 and self.fast_deletes:
++            instance = list(instances)[0]
++            # Collect all relations applicable to this instance
++            applicable_relations = [c for c in self.fast_deletes if c.instance == instance]
++            if applicable_relations and len(applicable_relations) > 1:
++                conditions = []
++                for c in applicable_relations:
++                    # Assume c has an attribute candidate_fields containing relation field objects
++                    for field in c.candidate_fields:
++                        conditions.append(f{field.name}
+         if len(self.data) == 1 and len(instances) == 1:
++        # Check for OR combination for multiple relations
++        applicable_relations = [c for c in self.fast_deletes if c.instance == instance]
++        if applicable_relations and len(applicable_relations) > 1:
++            conditions = [f.name + " = %s" % (f.remote_field.pk.attname,) for c in applicable_relations for f in c.candidate_fields]
++            pk_value = [instance.pk]
++            query = sql.DeleteQuery(model)
++            query = query.where(sql.Or(*conditions), pk_value)
++            count = query._raw_delete(using=self.using)
++            deleted_counter[model._meta.label] += count
++            continue
++        # Check for multiple candidate relations for OR query        candidate_relations = [c for c in self.fast_deletes if c.model == model and c.instance == instance]
++        if len(candidate_relations) > 1:
++            # Build OR query for all candidate relations
++            conditions = [f.name + " = %s" % (f.remote_field.pk.attname,) for c in candidate_relations for f in c.candidate_fields]
++            pk_value = [instance.pk]
++            query = sql.DeleteQuery(model)
++            query = query.where(sql.Or(*conditions), pk_value)
++            count = query._raw_delete(using=self.using)
++            deleted_counter[model._meta.label] += count
++            # Skip subsequent deletion logic for this instance
++            continue
+             instance = list(instances)[0]
+             if self.can_fast_delete(instance):
+                 with transaction.mark_for_rollback_on_error():
+2026-12-10 17:11:19,151 - INFO - Eval script for django__django-11885 written to logs/run_evaluation/20261210-170322/hosted_vllm__nemotron-3.5-bolt-e4b/django__django-11885/eval.sh; copying to container...
+2026-12-10 17:11:21,784 - INFO - Test runtime: 2.59 seconds
+2026-12-10 17:11:21,784 - INFO - Test output for django__django-11885 written to logs/run_evaluation/20261210-170322/hosted_vllm__nemotron-3.5-bolt-e4b/django__django-11885/test_output.txt
+2026-12-10 17:11:21,830 - INFO - Git diff after:
+diff --git a/django/db/models/deletion.py b/django/db/models/deletion.py
+index ae82d26340..efd405d6db 100644
+--- a/django/db/models/deletion.py
++++ b/django/db/models/deletion.py
+@@ -123,7 +123,7 @@ class Collector:
+             signals.post_delete.has_listeners(model)
+         )
+ 
+-    def can_fast_delete(self, objs, from_field=None):
++    def can_fast_delete(self, objs, from_field=None, relations=None):
+         """
+         Determine if the objects in the given queryset-like or single object
+         can be fast-deleted. This can be done if there are no cascades, no
+@@ -293,7 +293,39 @@ class Collector:
+         deleted_counter = Counter()
+ 
+         # Optimize for the case with a single obj and no dependencies
++        # --- OR Query Aggregation Logic --
++        if len(self.data) == 1 and len(instances) == 1 and self.fast_deletes:
++            instance = list(instances)[0]
++            # Collect all relations applicable to this instance
++            applicable_relations = [c for c in self.fast_deletes if c.instance == instance]
++            if applicable_relations and len(applicable_relations) > 1:
++                conditions = []
++                for c in applicable_relations:
++                    # Assume c has an attribute candidate_fields containing relation field objects
++                    for field in c.candidate_fields:
++                        conditions.append(f{field.name}
+         if len(self.data) == 1 and len(instances) == 1:
++        # Check for OR combination for multiple relations
++        applicable_relations = [c for c in self.fast_deletes if c.instance == instance]
++        if applicable_relations and len(applicable_relations) > 1:
++            conditions = [f.name + " = %s" % (f.remote_field.pk.attname,) for c in applicable_relations for f in c.candidate_fields]
++            pk_value = [instance.pk]
++            query = sql.DeleteQuery(model)
++            query = query.where(sql.Or(*conditions), pk_value)
++            count = query._raw_delete(using=self.using)
++            deleted_counter[model._meta.label] += count
++            continue
++        # Check for multiple candidate relations for OR query        candidate_relations = [c for c in self.fast_deletes if c.model == model and c.instance == instance]
++        if len(candidate_relations) > 1:
++            # Build OR query for all candidate relations
++            conditions = [f.name + " = %s" % (f.remote_field.pk.attname,) for c in candidate_relations for f in c.candidate_fields]
++            pk_value = [instance.pk]
++            query = sql.DeleteQuery(model)
++            query = query.where(sql.Or(*conditions), pk_value)
++            count = query._raw_delete(using=self.using)
++            deleted_counter[model._meta.label] += count
++            # Skip subsequent deletion logic for this instance
++            continue
+             instance = list(instances)[0]
+             if self.can_fast_delete(instance):
+                 with transaction.mark_for_rollback_on_error():
+2026-12-10 17:11:21,830 - INFO - Grading answer for django__django-11885...
+2026-12-10 17:11:21,832 - INFO - report: {'django__django-11885': {'patch_is_None': False, 'patch_exists': True, 'patch_successfully_applied': False, 'resolved': False, 'infra_failure': False}}
+Result for django__django-11885: resolved: False
+2026-12-10 17:11:21,832 - INFO - Attempting to stop container sweb.eval.django__django-11885.20261210-170322...
+2026-12-10 17:11:37,105 - INFO - Container sweb.eval.django__django-11885.20261210-170322 stopped successfully.
+2026-12-10 17:11:37,105 - INFO - Attempting to remove container sweb.eval.django__django-11885.20261210-170322...
+2026-12-10 17:11:37,133 - INFO - Container sweb.eval.django__django-11885.20261210-170322 removed successfully.

@@ -1,0 +1,53 @@
+diff --git a/django/db/models/deletion.py b/django/db/models/deletion.py
+index ae82d26340..efd405d6db 100644
+--- a/django/db/models/deletion.py
++++ b/django/db/models/deletion.py
+@@ -123,7 +123,7 @@ class Collector:
+             signals.post_delete.has_listeners(model)
+         )
+ 
+-    def can_fast_delete(self, objs, from_field=None):
++    def can_fast_delete(self, objs, from_field=None, relations=None):
+         """
+         Determine if the objects in the given queryset-like or single object
+         can be fast-deleted. This can be done if there are no cascades, no
+@@ -293,7 +293,39 @@ class Collector:
+         deleted_counter = Counter()
+ 
+         # Optimize for the case with a single obj and no dependencies
++        # --- OR Query Aggregation Logic --
++        if len(self.data) == 1 and len(instances) == 1 and self.fast_deletes:
++            instance = list(instances)[0]
++            # Collect all relations applicable to this instance
++            applicable_relations = [c for c in self.fast_deletes if c.instance == instance]
++            if applicable_relations and len(applicable_relations) > 1:
++                conditions = []
++                for c in applicable_relations:
++                    # Assume c has an attribute candidate_fields containing relation field objects
++                    for field in c.candidate_fields:
++                        conditions.append(f{field.name}
+         if len(self.data) == 1 and len(instances) == 1:
++        # Check for OR combination for multiple relations
++        applicable_relations = [c for c in self.fast_deletes if c.instance == instance]
++        if applicable_relations and len(applicable_relations) > 1:
++            conditions = [f.name + " = %s" % (f.remote_field.pk.attname,) for c in applicable_relations for f in c.candidate_fields]
++            pk_value = [instance.pk]
++            query = sql.DeleteQuery(model)
++            query = query.where(sql.Or(*conditions), pk_value)
++            count = query._raw_delete(using=self.using)
++            deleted_counter[model._meta.label] += count
++            continue
++        # Check for multiple candidate relations for OR query        candidate_relations = [c for c in self.fast_deletes if c.model == model and c.instance == instance]
++        if len(candidate_relations) > 1:
++            # Build OR query for all candidate relations
++            conditions = [f.name + " = %s" % (f.remote_field.pk.attname,) for c in candidate_relations for f in c.candidate_fields]
++            pk_value = [instance.pk]
++            query = sql.DeleteQuery(model)
++            query = query.where(sql.Or(*conditions), pk_value)
++            count = query._raw_delete(using=self.using)
++            deleted_counter[model._meta.label] += count
++            # Skip subsequent deletion logic for this instance
++            continue
+             instance = list(instances)[0]
+             if self.can_fast_delete(instance):
+                 with transaction.mark_for_rollback_on_error():

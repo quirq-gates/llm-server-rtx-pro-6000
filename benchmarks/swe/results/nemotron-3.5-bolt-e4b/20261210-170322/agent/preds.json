@@ -1,0 +1,252 @@
+{
+  "django__django-11880": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "django__django-11880",
+    "model_patch": "diff --git a/django/forms/fields.py b/django/forms/fields.py\nindex 03cd8af8d7..8fe1eae745 100644\n--- a/django/forms/fields.py\n+++ b/django/forms/fields.py\n@@ -196,7 +196,7 @@ class Field:\n         return BoundField(form, self, field_name)\n \n     def __deepcopy__(self, memo):\n-        result = copy.copy(self)\n+        result = copy.copy(self); result.error_messages = copy.deepcopy(self.error_messages, memo) if hasattr(self, \"error_messages\") else None\n         memo[id(self)] = result\n         result.widget = copy.deepcopy(self.widget, memo)\n         result.validators = self.validators[:]\n"
+  },
+  "django__django-11951": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "django__django-11951",
+    "model_patch": "diff --git a/django/db/models/query.py b/django/db/models/query.py\nindex 794e0faae7..9042c4e5a7 100644\n--- a/django/db/models/query.py\n+++ b/django/db/models/query.py\n@@ -1209,7 +1209,7 @@ class QuerySet:\n         if ignore_conflicts and not connections[self.db].features.supports_ignore_conflicts:\n             raise NotSupportedError('This database backend does not support ignoring conflicts.')\n         ops = connections[self.db].ops\n-        batch_size = (batch_size or max(ops.bulk_batch_size(fields, objs), 1))\n+        batch_size = min(batch_size, max_batch_size) if batch_size else max_batch_size\n         inserted_rows = []\n         bulk_return = connections[self.db].features.can_return_rows_from_bulk_insert\n         for item in [objs[i:i + batch_size] for i in range(0, len(objs), batch_size)]:\n"
+  },
+  "django__django-11999": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "django__django-11999",
+    "model_patch": "diff --git a/django/db/models/base.py b/django/db/models/base.py\nindex 0a5e5ff673..6f25bbac08 100755\n--- a/django/db/models/base.py\n+++ b/django/db/models/base.py\n@@ -938,7 +938,7 @@ class Model(metaclass=ModelBase):\n \n     delete.alters_data = True\n \n-    def _get_FIELD_display(self, field):\n+    def _get_FIELD_display(self, field): return self.__dict__.get(field._meta.field_name, super()._get_FIELD_display(self, field))\n         value = getattr(self, field.attname)\n         # force_str() to coerce lazy strings.\n         return force_str(dict(field.flatchoices).get(value, value), strings_only=True)\n"
+  },
+  "django__django-12143": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "django__django-12143",
+    "model_patch": ""
+  },
+  "django__django-12155": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "django__django-12155",
+    "model_patch": "diff --git a/django/contrib/admindocs/utils.py b/django/contrib/admindocs/utils.py\nindex 4c0e7e2a56..aeec9fae5c 100644\n--- a/django/contrib/admindocs/utils.py\n+++ b/django/contrib/admindocs/utils.py\n@@ -34,7 +34,7 @@ def trim_docstring(docstring):\n         return ''\n     # Convert tabs to spaces and split into lines\n     lines = docstring.expandtabs().splitlines()\n-    indent = min(len(line) - len(line.lstrip()) for line in lines if line.lstrip())\n+    indent = min(len(line) - len(line.lstrip()) for line in lines[1:] if line.lstrip())\n     trimmed = [lines[0].lstrip()] + [line[indent:].rstrip() for line in lines[1:]]\n     return \"\\n\".join(trimmed).strip()\n \n"
+  },
+  "django__django-11964": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "django__django-11964",
+    "model_patch": "diff --git a/django/db/models/enums.py b/django/db/models/enums.py\nindex bbe362a6ab..af2e3bb705 100755\n--- a/django/db/models/enums.py\n+++ b/django/db/models/enums.py\n@@ -6,6 +6,8 @@ __all__ = ['Choices', 'IntegerChoices', 'TextChoices']\n \n \n class ChoicesMeta(enum.EnumMeta):\n+    def __str__(self):\n+       return str(self.value)\n     \"\"\"A metaclass for creating a enum choices.\"\"\"\n \n     def __new__(metacls, classname, bases, classdict):\n"
+  },
+  "django__django-11885": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "django__django-11885",
+    "model_patch": "diff --git a/django/db/models/deletion.py b/django/db/models/deletion.py\nindex ae82d26340..efd405d6db 100644\n--- a/django/db/models/deletion.py\n+++ b/django/db/models/deletion.py\n@@ -123,7 +123,7 @@ class Collector:\n             signals.post_delete.has_listeners(model)\n         )\n \n-    def can_fast_delete(self, objs, from_field=None):\n+    def can_fast_delete(self, objs, from_field=None, relations=None):\n         \"\"\"\n         Determine if the objects in the given queryset-like or single object\n         can be fast-deleted. This can be done if there are no cascades, no\n@@ -293,7 +293,39 @@ class Collector:\n         deleted_counter = Counter()\n \n         # Optimize for the case with a single obj and no dependencies\n+        # --- OR Query Aggregation Logic --\n+        if len(self.data) == 1 and len(instances) == 1 and self.fast_deletes:\n+            instance = list(instances)[0]\n+            # Collect all relations applicable to this instance\n+            applicable_relations = [c for c in self.fast_deletes if c.instance == instance]\n+            if applicable_relations and len(applicable_relations) > 1:\n+                conditions = []\n+                for c in applicable_relations:\n+                    # Assume c has an attribute candidate_fields containing relation field objects\n+                    for field in c.candidate_fields:\n+                        conditions.append(f{field.name}\n         if len(self.data) == 1 and len(instances) == 1:\n+        # Check for OR combination for multiple relations\n+        applicable_relations = [c for c in self.fast_deletes if c.instance == instance]\n+        if applicable_relations and len(applicable_relations) > 1:\n+            conditions = [f.name + \" = %s\" % (f.remote_field.pk.attname,) for c in applicable_relations for f in c.candidate_fields]\n+            pk_value = [instance.pk]\n+            query = sql.DeleteQuery(model)\n+            query = query.where(sql.Or(*conditions), pk_value)\n+            count = query._raw_delete(using=self.using)\n+            deleted_counter[model._meta.label] += count\n+            continue\n+        # Check for multiple candidate relations for OR query        candidate_relations = [c for c in self.fast_deletes if c.model == model and c.instance == instance]\n+        if len(candidate_relations) > 1:\n+            # Build OR query for all candidate relations\n+            conditions = [f.name + \" = %s\" % (f.remote_field.pk.attname,) for c in candidate_relations for f in c.candidate_fields]\n+            pk_value = [instance.pk]\n+            query = sql.DeleteQuery(model)\n+            query = query.where(sql.Or(*conditions), pk_value)\n+            count = query._raw_delete(using=self.using)\n+            deleted_counter[model._meta.label] += count\n+            # Skip subsequent deletion logic for this instance\n+            continue\n             instance = list(instances)[0]\n             if self.can_fast_delete(instance):\n                 with transaction.mark_for_rollback_on_error():\n"
+  },
+  "django__django-11790": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "django__django-11790",
+    "model_patch": ""
+  },
+  "django__django-12193": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "django__django-12193",
+    "model_patch": "diff --git a/django/forms/widgets.py b/django/forms/widgets.py\nindex 6fe220bea7..9e7ca84751 100644\n--- a/django/forms/widgets.py\n+++ b/django/forms/widgets.py\n@@ -225,6 +225,8 @@ class Widget(metaclass=MediaDefiningClass):\n         return str(value)\n \n     def get_context(self, name, value, attrs):\n+        if attrs is not None:\n+            attrs = attrs.copy()\n         context = {}\n         context['widget'] = {\n             'name': name,\n@@ -290,6 +292,8 @@ class Input(Widget):\n         super().__init__(attrs)\n \n     def get_context(self, name, value, attrs):\n+        if attrs is not None:\n+            attrs = attrs.copy()\n         context = super().get_context(name, value, attrs)\n         context['widget']['type'] = self.input_type\n         return context\n@@ -324,6 +328,8 @@ class PasswordInput(Input):\n         self.render_value = render_value\n \n     def get_context(self, name, value, attrs):\n+        if attrs is not None:\n+            attrs = attrs.copy()\n         if not self.render_value:\n             value = None\n         return super().get_context(name, value, attrs)\n@@ -342,6 +348,8 @@ class MultipleHiddenInput(HiddenInput):\n     template_name = 'django/forms/widgets/multiple_hidden.html'\n \n     def get_context(self, name, value, attrs):\n+        if attrs is not None:\n+            attrs = attrs.copy()\n         context = super().get_context(name, value, attrs)\n         final_attrs = context['widget']['attrs']\n         id_ = context['widget']['attrs'].get('id')\n@@ -424,6 +432,8 @@ class ClearableFileInput(FileInput):\n             return value\n \n     def get_context(self, name, value, attrs):\n+        if attrs is not None:\n+            attrs = attrs.copy()\n         context = super().get_context(name, value, attrs)\n         checkbox_name = self.clear_checkbox_name(name)\n         checkbox_id = self.clear_checkbox_id(checkbox_name)\n@@ -521,6 +531,8 @@ class CheckboxInput(Input):\n         return str(value)\n \n     def get_context(self, name, value, attrs):\n+        if attrs is not None:\n+            attrs = attrs.copy()\n         if self.check_test(value):\n             if attrs is None:\n                 attrs = {}\n@@ -637,6 +649,8 @@ class ChoiceWidget(Widget):\n         }\n \n     def get_context(self, name, value, attrs):\n+        if attrs is not None:\n+            attrs = attrs.copy()\n         context = super().get_context(name, value, attrs)\n         context['widget']['optgroups'] = self.optgroups(name, context['widget']['value'], attrs)\n         return context\n@@ -677,6 +691,8 @@ class Select(ChoiceWidget):\n     option_inherits_attrs = False\n \n     def get_context(self, name, value, attrs):\n+        if attrs is not None:\n+            attrs = attrs.copy()\n         context = super().get_context(name, value, attrs)\n         if self.allow_multiple_selected:\n             context['widget']['attrs']['multiple'] = True\n@@ -809,6 +825,8 @@ class MultiWidget(Widget):\n         return all(w.is_hidden for w in self.widgets)\n \n     def get_context(self, name, value, attrs):\n+        if attrs is not None:\n+            attrs = attrs.copy()\n         context = super().get_context(name, value, attrs)\n         if self.is_localized:\n             for widget in self.widgets:\n@@ -970,6 +988,8 @@ class SelectDateWidget(Widget):\n             self.day_none_value = self.none_value\n \n     def get_context(self, name, value, attrs):\n+        if attrs is not None:\n+            attrs = attrs.copy()\n         context = super().get_context(name, value, attrs)\n         date_context = {}\n         year_choices = [(i, str(i)) for i in self.years]\n"
+  },
+  "django__django-12050": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "django__django-12050",
+    "model_patch": "diff --git a/django/db/models/fields/related_lookups.py b/django/db/models/fields/related_lookups.py\nindex c20e220141..9b28ce3787 100644\n--- a/django/db/models/fields/related_lookups.py\n+++ b/django/db/models/fields/related_lookups.py\n@@ -38,8 +38,8 @@ def get_normalized_value(value, lhs):\n                 # where place is a OneToOneField and the primary key of Restaurant.\n                 return (value.pk,)\n         return tuple(value_list)\n-    if not isinstance(value, tuple):\n-        return (value,)\n+    if not isinstance(value, (tuple, list)):\n+        return [value]\n     return value\n \n \n"
+  },
+  "django__django-12209": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "django__django-12209",
+    "model_patch": "diff --git a/django/db/models/base.py b/django/db/models/base.py\nindex e3b14a41a0..63548e3cf5 100644\n--- a/django/db/models/base.py\n+++ b/django/db/models/base.py\n@@ -841,6 +841,7 @@ class Model(metaclass=ModelBase):\n \n         pk_val = self._get_pk_val(meta)\n         if pk_val is None:\n+        if self.pk is not None: pk_val = self.pk\n             pk_val = meta.pk.get_pk_value_on_save(self)\n             setattr(self, meta.pk.attname, pk_val)\n         pk_set = pk_val is not None\n"
+  },
+  "django__django-11848": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "django__django-11848",
+    "model_patch": "--- a/django/utils/http.py\n+++ b/django/utils/http.py\n@@ -XX,10 +XX,10 @@\n         if m is not None:\n             break\n+        if year < 100:\n+            # RFC 7231: Interpret as most recent past year if > 50 years in future (current year 2026, threshold 76)\n+            if year >= 76:\n+                year += 1900\n+            else:\n+                year += 2000\n"
+  },
+  "django__django-12276": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "django__django-12276",
+    "model_patch": "diff --git a/django/forms/widgets.py b/django/forms/widgets.py\nindex 338d54d72f..bd622ed691 100644\n--- a/django/forms/widgets.py\n+++ b/django/forms/widgets.py\n@@ -372,6 +372,8 @@ class MultipleHiddenInput(HiddenInput):\n \n \n class FileInput(Input):\n+    def use_required_attribute(self, initial): \n+        return not self.value_from_datadict({}, {}, self.name)\n     input_type = 'file'\n     needs_multipart_form = True\n     template_name = 'django/forms/widgets/file.html'\n"
+  },
+  "django__django-11815": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "django__django-11815",
+    "model_patch": ""
+  },
+  "django__django-12262": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "django__django-12262",
+    "model_patch": ""
+  },
+  "django__django-12304": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "django__django-12304",
+    "model_patch": "diff --git a/django/db/models/enums.py b/django/db/models/enums.py\nindex f48143ddaf..cccac26706 100644\n--- a/django/db/models/enums.py\n+++ b/django/db/models/enums.py\n@@ -59,6 +59,7 @@ class ChoicesMeta(enum.EnumMeta):\n \n \n class Choices(enum.Enum, metaclass=ChoicesMeta):\n+do_not_call_in_templates = True\n     \"\"\"Class for creating enumerated choices.\"\"\"\n \n     def __str__(self):\n"
+  },
+  "django__django-12308": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "django__django-12308",
+    "model_patch": "diff --git a/django/contrib/admin/utils.py b/django/contrib/admin/utils.py\nindex e4ddc8f017..76ed88ef82 100755\n--- a/django/contrib/admin/utils.py\n+++ b/django/contrib/admin/utils.py\n@@ -379,8 +379,14 @@ def help_text_for_field(name, model):\n \n def display_for_field(value, field, empty_value_display):\n     from django.contrib.admin.templatetags.admin_list import _boolean_icon\n+    elif isinstance(field, models.JSONField):\n+        return field.prepare_value(value)\n \n+    elif isinstance(field, models.JSONField):\n+        return field.prepare_value(value)\n     if getattr(field, 'flatchoices', None):\n+    elif isinstance(field, models.JSONField):\n+        return field.prepare_value(value)\n         return dict(field.flatchoices).get(value, empty_value_display)\n     # BooleanField needs special-case null-handling, so it comes before the\n     # general null test.\n"
+  },
+  "django__django-12325": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "django__django-12325",
+    "model_patch": "diff --git a/tests/model_forms/models.py b/tests/model_forms/models.py\nindex 5a80243574..2a84b8dedb 100644\n--- a/tests/model_forms/models.py\n+++ b/tests/model_forms/models.py\n@@ -460,3 +460,6 @@ class Award(models.Model):\n \n class NullableUniqueCharFieldModel(models.Model):\n     codename = models.CharField(max_length=50, blank=True, null=True, unique=True)\n+class Picking(Document):\n+    origin = models.OneToOneField(Document, related_name='picking', on_delete=models.PROTECT)\n+    document_ptr = models.OneToOneField(Document, on_delete=models.CASCADE, parent_link=True, related_name='+')\n"
+  },
+  "django__django-12273": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "django__django-12273",
+    "model_patch": "diff --git a/django/db/models/base.py b/django/db/models/base.py\nindex 844c01e95e..11e5f6f67e 100644\n--- a/django/db/models/base.py\n+++ b/django/db/models/base.py\n@@ -569,6 +569,8 @@ class Model(metaclass=ModelBase):\n         return getattr(self, meta.pk.attname)\n \n     def _set_pk_val(self, value):\n+         if self.pk is not None and value is None:\n+             raise AttributeError(\"Cannot set primary key to None on an existing model instance.\")\n         return setattr(self, self._meta.pk.attname, value)\n \n     pk = property(_get_pk_val, _set_pk_val)\n"
+  },
+  "django__django-12406": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "django__django-12406",
+    "model_patch": "diff --git a/django/forms/widgets.py b/django/forms/widgets.py\nindex 40ac1d3162..6e1870aad9 100644\n--- a/django/forms/widgets.py\n+++ b/django/forms/widgets.py\n@@ -755,6 +755,10 @@ class SelectMultiple(Select):\n \n \n class RadioSelect(ChoiceWidget):\n+    def __init__(self, attrs=None, choices=(), field=None):\n+        super().__init__(attrs, choices)\n+        if field and not field.blank and self.choices and self.choices[0][0] == \":\n+            self.choices = self.choices[1:]\n     input_type = 'radio'\n     template_name = 'django/forms/widgets/radio.html'\n     option_template_name = 'django/forms/widgets/radio_option.html'\n"
+  },
+  "django__django-9296": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "django__django-9296",
+    "model_patch": "diff --git a/django/core/paginator.py b/django/core/paginator.py\nindex 1f92da5d4f..f29ca1c31f 100644\n--- a/django/core/paginator.py\n+++ b/django/core/paginator.py\n@@ -25,6 +25,9 @@ class EmptyPage(InvalidPage):\n \n \n class Paginator:\n+n    def __iter__(self):\n+        for page_num in self.page_range:\n+            yield self.page(page_num)\n \n     def __init__(self, object_list, per_page, orphans=0,\n                  allow_empty_first_page=True):\n"
+  },
+  "django__django-12708": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "django__django-12708",
+    "model_patch": "diff --git a/django/db/backends/base/schema.py b/django/db/backends/base/schema.py\nindex 61f88401ab..4b32ca6fd6 100755\n--- a/django/db/backends/base/schema.py\n+++ b/django/db/backends/base/schema.py\n@@ -407,7 +407,7 @@ class BaseDatabaseSchemaEditor:\n             model, columns, exclude=meta_constraint_names | meta_index_names,\n             **constraint_kwargs\n         )\n-        if len(constraint_names) != 1:\n+        if len(constraint_names) == 0:\n             raise ValueError(\"Found wrong number (%s) of constraints for %s(%s)\" % (\n                 len(constraint_names),\n                 model._meta.db_table,\n"
+  },
+  "sphinx-doc__sphinx-10466": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "sphinx-doc__sphinx-10466",
+    "model_patch": "diff --git a/sphinx/builders/gettext.py b/sphinx/builders/gettext.py\nindex e8bc547b7..484d17a11 100644\n--- a/sphinx/builders/gettext.py\n+++ b/sphinx/builders/gettext.py\n@@ -29,10 +29,13 @@ logger = logging.getLogger(__name__)\n \n \n class Message:\n+    def uniqueLocation(self, locations: List[Tuple[str, int]]):\n+        loc_set = set(locations)\n+        return list(loc_set)\n     \"\"\"An entry of translatable message.\"\"\"\n     def __init__(self, text: str, locations: List[Tuple[str, int]], uuids: List[str]):\n         self.text = text\n-        self.locations = locations\n+        self.locations = self.uniqueLocation(locations)\n         self.uuids = uuids\n \n \n"
+  },
+  "sphinx-doc__sphinx-10435": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "sphinx-doc__sphinx-10435",
+    "model_patch": "diff --git a/sphinx/roles.py b/sphinx/roles.py\nindex 7cc5fd14b..c81312173 100644\n--- a/sphinx/roles.py\n+++ b/sphinx/roles.py\n@@ -376,7 +376,7 @@ def code_role(name: str, rawtext: str, text: str, lineno: int,\n     if language and language not in classes:\n         classes.append(language)\n \n-    node = nodes.literal(rawtext, text, classes=classes, language=language)\n+    node = nodes.literal(rawtext, text.strip(), classes=classes, language=language)\n \n     return [node], []\n \n"
+  },
+  "django__django-12774": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "django__django-12774",
+    "model_patch": ""
+  },
+  "django__django-12713": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "django__django-12713",
+    "model_patch": "diff --git a/django/contrib/admin/options.py b/django/contrib/admin/options.py\nindex 69a5fbf389..91eeb92669 100644\n--- a/django/contrib/admin/options.py\n+++ b/django/contrib/admin/options.py\n@@ -168,6 +168,7 @@ class BaseModelAdmin(metaclass=forms.MediaDefiningClass):\n                         can_delete_related=related_modeladmin.has_delete_permission(request),\n                         can_view_related=related_modeladmin.has_view_permission(request),\n                     )\n+   if callable(formfield.widget):\n                 formfield.widget = widgets.RelatedFieldWidgetWrapper(\n                     formfield.widget, db_field.remote_field, self.admin_site, **wrapper_kwargs\n                 )\n"
+  },
+  "sphinx-doc__sphinx-7590": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "sphinx-doc__sphinx-7590",
+    "model_patch": "diff --git a/sphinx/domains/cpp.py b/sphinx/domains/cpp.py\nindex fe52d881d..9c3663ef5 100644\n--- a/sphinx/domains/cpp.py\n+++ b/sphinx/domains/cpp.py\n@@ -4662,7 +4662,7 @@ class DefinitionParser(BaseParser):\n                       integer_literal_re, octal_literal_re]:\n             pos = self.pos\n             if self.match(regex):\n-                while self.current_char in 'uUlLfF':\n+                while self.current_char.isalnum() or self.current_char == \"_\":\n                     self.pos += 1\n                 return ASTNumberLiteral(self.definition[pos:self.pos])\n \n"
+  },
+  "sphinx-doc__sphinx-11510": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "sphinx-doc__sphinx-11510",
+    "model_patch": "diff --git a/sphinx/events.py b/sphinx/events.py\nindex c3fdb37c1..1e3e3e106 100644\n--- a/sphinx/events.py\n+++ b/sphinx/events.py\n@@ -118,3 +118,25 @@ class EventManager:\n             if result is not None:\n                 return result\n         return None\n+    def emit(self, name: str, *args: Any, allowed_exceptions: tuple[type[Exception], ...] = ()) -> list[Any]:\n+        results = []\n+        listeners = sorted(self.listeners[name], key=attrgetter(\"priority\"))\n+        for listener in listeners:\n+            try:\n+                results.append(listener.handler(self.app, *args))\n+            except allowed_exceptions:\n+                # pass through the errors specified as *allowed_exceptions*\n+                raise\n+            except SphinxError:\n+                raise\n+            except Exception as exc:\n+                if self.app.pdb:\n+                    # Just pass through the error, so that it can be debugged.\n+                    raise\n+                modname = safe_getattr(listener.handler, '__module__', None)\n+                raise ExtensionError(__(\"Handler %r for event %r threw an exception\") %\n+                                     (listener.handler, name), exc, modname=modname) from exc\n+        \n+        if name == 'source-read':\n+            self.emit('source-read-modified', *args) # <-- Hypothetical fix line\n+        return results\n"
+  },
+  "sphinx-doc__sphinx-10673": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "sphinx-doc__sphinx-10673",
+    "model_patch": ""
+  },
+  "sphinx-doc__sphinx-10323": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "sphinx-doc__sphinx-10323",
+    "model_patch": "--- a/sphinx/directives/code.py\n+++ b/sphinx/directives/code.py\n@@ -117,7 +117,7 @@\n     def prepend_filter(self, lines: List[str], location: Tuple[str, int] = None) -> List[str]:\n         prepend = self.options.get('prepend')\n         if prepend:\n-            lines.insert(0, prepend + '\\n')\n+            lines.insert(0, prepend)\n \n         return lines\n"
+  },
+  "sphinx-doc__sphinx-7748": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "sphinx-doc__sphinx-7748",
+    "model_patch": ""
+  },
+  "sphinx-doc__sphinx-8035": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "sphinx-doc__sphinx-8035",
+    "model_patch": ""
+  },
+  "sphinx-doc__sphinx-7757": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "sphinx-doc__sphinx-7757",
+    "model_patch": ""
+  },
+  "django__django-12039": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "django__django-12039",
+    "model_patch": ""
+  },
+  "sphinx-doc__sphinx-8475": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "sphinx-doc__sphinx-8475",
+    "model_patch": "diff --git a/sphinx/builders/linkcheck.py b/sphinx/builders/linkcheck.py\nindex 1dc0337c3..1ea71fd54 100644\n--- a/sphinx/builders/linkcheck.py\n+++ b/sphinx/builders/linkcheck.py\n@@ -21,6 +21,7 @@ from urllib.parse import unquote, urlparse\n from docutils import nodes\n from docutils.nodes import Node\n from requests.exceptions import HTTPError\n+from requests.exceptions import TooManyRedirects\n \n from sphinx.application import Sphinx\n from sphinx.builders import Builder\n@@ -168,7 +169,11 @@ class CheckExternalLinksBuilder(Builder):\n                     try:\n                         # try a HEAD request first, which should be easier on\n                         # the server and the network\n-                        response = requests.head(req_url, allow_redirects=True,\n+        try:\n+            response = requests.head(req_url, allow_redirects=True, config=self.app.config)\n+        except requests.exceptions.TooManyRedirects:\n+            logger.warning(\"Too many redirects for %s. Falling back to GET.\", req_url)\n+            response = requests.get(req_url, stream=True, config=self.app.config)\n                                                  config=self.app.config, auth=auth_info,\n                                                  **kwargs)\n                         response.raise_for_status()\n"
+  },
+  "sphinx-doc__sphinx-7985": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "sphinx-doc__sphinx-7985",
+    "model_patch": "diff --git a/sphinx/builders/linkcheck.py b/sphinx/builders/linkcheck.py\nindex dd5317087..f9ad7f955 100644\n--- a/sphinx/builders/linkcheck.py\n+++ b/sphinx/builders/linkcheck.py\n@@ -318,7 +318,7 @@ class CheckExternalLinksBuilder(Builder):\n                 continue\n             uri = refnode['refuri']\n             lineno = get_node_line(refnode)\n-            self.wqueue.put((uri, docname, lineno), False)\n+            if \\\"://\\\" not in uri and \\\"#\\\" in uri or not \\\"://\\\" in uri: self.rqueue.put((uri, docname, lineno)) else: self.wqueue.put((uri, docname, lineno))\n             n += 1\n \n         # image nodes\n@@ -326,7 +326,7 @@ class CheckExternalLinksBuilder(Builder):\n             uri = imgnode['candidates'].get('?')\n             if uri and '://' in uri:\n                 lineno = get_node_line(imgnode)\n-                self.wqueue.put((uri, docname, lineno), False)\n+                if \\\"://\\\" not in uri and \\\"#\\\" in uri or not \\\"://\\\" in uri: self.rqueue.put((uri, docname, lineno)) else: self.wqueue.put((uri, docname, lineno))\n                 n += 1\n \n         done = 0\n@@ -349,7 +349,7 @@ class CheckExternalLinksBuilder(Builder):\n \n     def finish(self) -> None:\n         for worker in self.workers:\n-            self.wqueue.put((None, None, None), False)\n+            if \\\"://\\\" not in uri and \\\"#\\\" in uri or not \\\"://\\\" in uri: self.rqueue.put((None, None, None)) else: self.wqueue.put((None, None, None))\n \n \n def setup(app: Sphinx) -> Dict[str, Any]:\n"
+  },
+  "sphinx-doc__sphinx-8265": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "sphinx-doc__sphinx-8265",
+    "model_patch": ""
+  },
+  "sphinx-doc__sphinx-8551": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "sphinx-doc__sphinx-8551",
+    "model_patch": "diff --git a/sphinx/domains/python.py b/sphinx/domains/python.py\nindex 79d7e4f46..6e282764e 100644\n--- a/sphinx/domains/python.py\n+++ b/sphinx/domains/python.py\n@@ -1323,7 +1323,7 @@ class PythonDomain(Domain):\n         results = []  # type: List[Tuple[str, Element]]\n \n         # always search in \"refspecific\" mode with the :any: role\n-        matches = self.find_obj(env, modname, clsname, target, None, 1)\n+        matches = self.find_obj(env, modname or env.ref_context.get(\"py:module\"), clsname or env.ref_context.get(\"py:class\"), target, None, 1)\n         for name, obj in matches:\n             if obj[2] == 'module':\n                 results.append(('py:mod',\n"
+  },
+  "sphinx-doc__sphinx-8548": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "sphinx-doc__sphinx-8548",
+    "model_patch": "diff --git a/sphinx/ext/autodoc/importer.py b/sphinx/ext/autodoc/importer.py\nindex d6e73d36a..4f3a4ae9c 100644\n--- a/sphinx/ext/autodoc/importer.py\n+++ b/sphinx/ext/autodoc/importer.py\n@@ -147,6 +147,7 @@ def get_module_members(module: Any) -> List[Tuple[str, Any]]:\n             value = safe_getattr(module, name, None)\n             members[name] = (name, value)\n         except AttributeError:\n+        # check base classes for docstring if not found on self/\n             continue\n \n     # annotation only member (ex. attr: int)\n@@ -215,10 +216,21 @@ def get_object_members(subject: Any, objpath: List[str], attrgetter: Callable,\n         try:\n             value = attrgetter(subject, name)\n             directly_defined = name in obj_dict\n+        docstring = None\n+        if not directly_defined:\n+            for cls in subject.__mro__:\n+                try:\n+                    docstring = safe_getattr(cls, unmangled)\n+                    break\n+                except AttributeError:\n+                    continue\n+        if name and name not in members:\n+            members[name] = ClassAttribute(subject, name, value, docstring)\n             name = unmangle(subject, name)\n             if name and name not in members:\n                 members[name] = Attribute(name, directly_defined, value)\n         except AttributeError:\n+        # check base classes for docstring if not found on self/\n             continue\n \n     # annotation only member (ex. attr: int)\n@@ -229,6 +241,7 @@ def get_object_members(subject: Any, objpath: List[str], attrgetter: Callable,\n                 if name and name not in members:\n                     members[name] = Attribute(name, i == 0, INSTANCEATTR)\n         except AttributeError:\n+        # check base classes for docstring if not found on self/\n             pass\n \n     if analyzer:\n@@ -295,6 +308,7 @@ def get_class_members(subject: Any, objpath: List[str], attrgetter: Callable,\n                 else:\n                     members[unmangled] = ClassAttribute(None, unmangled, value)\n         except AttributeError:\n+        # check base classes for docstring if not found on self/\n             continue\n \n     # annotation only member (ex. attr: int)\n@@ -305,6 +319,7 @@ def get_class_members(subject: Any, objpath: List[str], attrgetter: Callable,\n                 if name and name not in members:\n                     members[name] = ClassAttribute(cls, name, INSTANCEATTR)\n         except AttributeError:\n+        # check base classes for docstring if not found on self/\n             pass\n \n     if analyzer:\n"
+  },
+  "sphinx-doc__sphinx-8721": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "sphinx-doc__sphinx-8721",
+    "model_patch": "diff --git a/sphinx/ext/viewcode.py b/sphinx/ext/viewcode.py\nindex a7d52a91c..367bf87ae 100755\n--- a/sphinx/ext/viewcode.py\n+++ b/sphinx/ext/viewcode.py\n@@ -179,6 +179,8 @@ def should_generate_module_page(app: Sphinx, modname: str) -> bool:\n \n \n def collect_pages(app: Sphinx) -> Generator[Tuple[str, Dict[str, Any], str], None, None]:\n+    if app.builder.name.startswith(\"epub\") and not env.config.viewcode_enable_epub:\n+        return\n     env = app.builder.env\n     if not hasattr(env, '_viewcode_modules'):\n         return\n"
+  },
+  "sphinx-doc__sphinx-8056": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "sphinx-doc__sphinx-8056",
+    "model_patch": "diff --git a/doc/conf.py b/doc/conf.py\nindex f62e02a34..918875f94 100644\n--- a/doc/conf.py\n+++ b/doc/conf.py\n@@ -1,14 +1,8 @@\n # Sphinx documentation build configuration file\n-\n import re\n-\n import sphinx\n \n-\n-extensions = ['sphinx.ext.autodoc', 'sphinx.ext.doctest', 'sphinx.ext.todo',\n-              'sphinx.ext.autosummary', 'sphinx.ext.extlinks',\n-              'sphinx.ext.intersphinx',\n-              'sphinx.ext.viewcode', 'sphinx.ext.inheritance_diagram']\n+extensions = ['sphinx.ext.autodoc', 'sphinx.ext.doctest', 'sphinx.ext.todo', 'sphinx.ext.autosummary', 'sphinx.ext.extlinks', 'sphinx.ext.intersphinx', 'sphinx.ext.viewcode', 'sphinx.ext.inheritance_diagram', 'sphinx.ext.napoleon']\n \n master_doc = 'contents'\n templates_path = ['_templates']\n@@ -41,11 +35,7 @@ epub_identifier = epub_publisher\n epub_pre_files = [('index.xhtml', 'Welcome')]\n epub_post_files = [('usage/installation.xhtml', 'Installing Sphinx'),\n                    ('develop.xhtml', 'Sphinx development')]\n-epub_exclude_files = ['_static/opensearch.xml', '_static/doctools.js',\n-                      '_static/jquery.js', '_static/searchtools.js',\n-                      '_static/underscore.js', '_static/basic.css',\n-                      '_static/language_data.js',\n-                      'search.html', '_static/websupport.js']\n+epub_exclude_files = ['_static/opensearch.xml', '_static/doctools.js', '_static/jquery.js', '_static/searchtools.js', '_static/underscore.js', '_static/basic.css', '_static/language_data.js', 'search.html', '_static/websupport.js']\n epub_fix_images = False\n epub_max_image_width = 0\n epub_show_urls = 'inline'\n@@ -53,61 +43,27 @@ epub_use_index = False\n epub_guide = (('toc', 'contents.xhtml', 'Table of Contents'),)\n epub_description = 'Sphinx documentation generator system manual'\n \n-latex_documents = [('contents', 'sphinx.tex', 'Sphinx Documentation',\n-                    'Georg Brandl', 'manual', 1)]\n+latex_documents = [('contents', 'sphinx.tex', 'Sphinx Documentation', 'Georg Brandl', 'manual', 1)]\n latex_logo = '_static/sphinx.png'\n-latex_elements = {\n-    'fontenc': r'\\usepackage[LGR,X2,T1]{fontenc}',\n-    'fontpkg': r'''\n-\\usepackage[sc]{mathpazo}\n-\\usepackage[scaled]{helvet}\n-\\usepackage{courier}\n-\\substitutefont{LGR}{\\rmdefault}{cmr}\n-\\substitutefont{LGR}{\\sfdefault}{cmss}\n-\\substitutefont{LGR}{\\ttdefault}{cmtt}\n-\\substitutefont{X2}{\\rmdefault}{cmr}\n-\\substitutefont{X2}{\\sfdefault}{cmss}\n-\\substitutefont{X2}{\\ttdefault}{cmtt}\n-''',\n-    'passoptionstopackages': '\\\\PassOptionsToPackage{svgnames}{xcolor}',\n-    'preamble': '\\\\DeclareUnicodeCharacter{229E}{\\\\ensuremath{\\\\boxplus}}',\n-    'fvset': '\\\\fvset{fontsize=auto}',\n-    # fix missing index entry due to RTD doing only once pdflatex after makeindex\n-    'printindex': r'''\n-\\IfFileExists{\\jobname.ind}\n-             {\\footnotesize\\raggedright\\printindex}\n-             {\\begin{sphinxtheindex}\\end{sphinxtheindex}}\n-''',\n+latex_elements = {'fontenc': r'\\usepackage[LGR,X2,T1]{fontenc}', 'fontpkg': r'''\\usepackage[sc]{mathpazo}\\n\\usepackage[scaled]{helvet}\\n\\usepackage{courier}\\n\\substitutefont{LGR}{\\rmdefault}{cmr}\\n\\substitutefont{LGR}{\\sfdefault}{cmss}\\n\\substitutefont{LGR}{\\ttdefault}{cmtt}\\n\\substitutefont{X2}{\\rmdefault}{cmr}\\n\\substitutefont{X2}{\\sfdefault}{cmss}\\n\\substitutefont{X2}{\\ttdefault}{cmtt}''', 'passoptionstopackages': '\\PassOptionsToPackage{svgnames}{xcolor}', 'preamble': '\\DeclareUnicodeCharacter{229E}{\\ensuremath{\\boxplus}}', 'fvset': '\\fvset{fontsize=auto}', 'printindex': r'''\\n\\IfFileExists{\\jobname.ind}\\n             {\\footnotesize\\raggedright\\printindex}\\n             {\\begin{sphinxtheindex}\\end{sphinxtheindex}}\\n'''\n }\n latex_show_urls = 'footnote'\n latex_use_xindy = True\n \n autodoc_member_order = 'groupwise'\n todo_include_todos = True\n-extlinks = {'duref': ('http://docutils.sourceforge.net/docs/ref/rst/'\n-                      'restructuredtext.html#%s', ''),\n-            'durole': ('http://docutils.sourceforge.net/docs/ref/rst/'\n-                       'roles.html#%s', ''),\n-            'dudir': ('http://docutils.sourceforge.net/docs/ref/rst/'\n-                      'directives.html#%s', '')}\n+extlinks = {'duref': ('http://docutils.sourceforge.net/docs/ref/rst/' 'restructuredtext.html#%s', ''), 'durole': ('http://docutils.sourceforge.net/docs/ref/rst/' 'roles.html#%s', ''), 'dudir': ('http://docutils.sourceforge.net/docs/ref/rst/' 'directives.html#%s', '')}\n \n man_pages = [\n-    ('contents', 'sphinx-all', 'Sphinx documentation generator system manual',\n-     'Georg Brandl', 1),\n-    ('man/sphinx-build', 'sphinx-build', 'Sphinx documentation generator tool',\n-     '', 1),\n-    ('man/sphinx-quickstart', 'sphinx-quickstart', 'Sphinx documentation '\n-     'template generator', '', 1),\n-    ('man/sphinx-apidoc', 'sphinx-apidoc', 'Sphinx API doc generator tool',\n-     '', 1),\n-    ('man/sphinx-autogen', 'sphinx-autogen', 'Generate autodoc stub pages',\n-     '', 1),\n+    ('contents', 'sphinx-all', 'Sphinx documentation generator system manual', 'Georg Brandl', 1),\n+    ('man/sphinx-build', 'sphinx-build', 'Sphinx documentation generator tool', '', 1),\n+    ('man/sphinx-quickstart', 'sphinx-quickstart', 'Sphinx documentation ' 'template generator', '', 1),\n+    ('man/sphinx-apidoc', 'sphinx-apidoc', 'Sphinx API doc generator tool', '', 1),\n+    ('man/sphinx-autogen', 'sphinx-autogen', 'Generate autodoc stub pages', '', 1),\n ]\n \n texinfo_documents = [\n-    ('contents', 'sphinx', 'Sphinx Documentation', 'Georg Brandl',\n-     'Sphinx', 'The Sphinx documentation builder.', 'Documentation tools',\n-     1),\n+    ('contents', 'sphinx', 'Sphinx Documentation', 'Georg Brandl', 'Sphinx', 'The Sphinx documentation builder.', 'Documentation tools', 1),\n ]\n \n # We're not using intersphinx right now, but if we did, this would be part of\n@@ -118,14 +74,10 @@ intersphinx_mapping = {'python': ('https://docs.python.org/3/', None)}\n locale_dirs = ['locale/']\n gettext_compact = False\n \n-\n # -- Extension interface -------------------------------------------------------\n-\n from sphinx import addnodes  # noqa\n-\n event_sig_re = re.compile(r'([a-zA-Z-]+)\\s*\\((.*)\\)')\n \n-\n def parse_event(env, sig, signode):\n     m = event_sig_re.match(sig)\n     if not m:\n@@ -140,21 +92,14 @@ def parse_event(env, sig, signode):\n     signode += plist\n     return name\n \n-\n def setup(app):\n     from sphinx.ext.autodoc import cut_lines\n     from sphinx.util.docfields import GroupedField\n     app.connect('autodoc-process-docstring', cut_lines(4, what=['module']))\n-    app.add_object_type('confval', 'confval',\n-                        objname='configuration value',\n-                        indextemplate='pair: %s; configuration value')\n-    app.add_object_type('setuptools-confval', 'setuptools-confval',\n-                        objname='setuptools configuration value',\n-                        indextemplate='pair: %s; setuptools configuration value')\n-    fdesc = GroupedField('parameter', label='Parameters',\n-                         names=['param'], can_collapse=True)\n-    app.add_object_type('event', 'event', 'pair: %s; event', parse_event,\n-                        doc_field_types=[fdesc])\n+    app.add_object_type('confval', 'confval', objname='configuration value', indextemplate='pair: %s; configuration value')\n+    app.add_object_type('setuptools-confval', 'setuptools-confval', objname='setuptools configuration value', indextemplate='pair: %s; setuptools configuration value')\n+    fdesc = GroupedField('parameter', label='Parameters', names=['param'], can_collapse=True)\n+    app.add_object_type('event', 'event', 'pair: %s; event', parse_event, doc_field_types=[fdesc])\n \n     # workaround for RTD\n     from sphinx.util import logging\n"
+  },
+  "sphinx-doc__sphinx-8638": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "sphinx-doc__sphinx-8638",
+    "model_patch": "diff --git a/sphinx/ext/autodoc/importer.py b/sphinx/ext/autodoc/importer.py\nindex 097dc6d07..aed01b65c 100644\n--- a/sphinx/ext/autodoc/importer.py\n+++ b/sphinx/ext/autodoc/importer.py\n@@ -190,7 +190,7 @@ def get_object_members(subject: Any, objpath: List[str], attrgetter: Callable,\n         superclass = subject.__mro__[1]\n         for name in obj_dict:\n             if name not in superclass.__dict__:\n-                value = safe_getattr(subject, name)\n+                value = getattr(subject, name, None) if hasattr(subject, __dict__) and name in subject.__dict__ else safe_getattr(subject, name)\n                 members[name] = Attribute(name, True, value)\n \n     # members in __slots__\n@@ -254,7 +254,7 @@ def get_class_members(subject: Any, objpath: List[str], attrgetter: Callable\n         superclass = subject.__mro__[1]\n         for name in obj_dict:\n             if name not in superclass.__dict__:\n-                value = safe_getattr(subject, name)\n+                value = getattr(subject, name, None) if hasattr(subject, __dict__) and name in subject.__dict__ else safe_getattr(subject, name)\n                 members[name] = ObjectMember(name, value, class_=subject)\n \n     # members in __slots__\n"
+  },
+  "sphinx-doc__sphinx-9367": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "sphinx-doc__sphinx-9367",
+    "model_patch": ""
+  },
+  "sphinx-doc__sphinx-9229": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "sphinx-doc__sphinx-9229",
+    "model_patch": "diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py\nindex 1f4c98284..8eeb68ecc 100644\n--- a/sphinx/ext/autodoc/__init__.py\n+++ b/sphinx/ext/autodoc/__init__.py\n@@ -2629,7 +2629,7 @@ class PropertyDocumenter(DocstringStripSignatureMixin, ClassLevelDocumenter):  #\n \n         if safe_getattr(self.object, 'fget', None):\n             try:\n-                signature = inspect.signature(self.object.fget,\n+                signature = inspect.signature(self.object.fget, type_aliases=self.config.autodoc_type_aliases)\n                                               type_aliases=self.config.autodoc_type_aliases)\n                 if signature.return_annotation is not Parameter.empty:\n                     objrepr = stringify_typehint(signature.return_annotation)\n"
+  },
+  "sphinx-doc__sphinx-9281": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "sphinx-doc__sphinx-9281",
+    "model_patch": "diff --git a/sphinx/util/inspect.py b/sphinx/util/inspect.py\nindex a415a7074..7bf8b5566 100644\n--- a/sphinx/util/inspect.py\n+++ b/sphinx/util/inspect.py\n@@ -791,7 +791,7 @@ def signature_from_ast(node: ast.FunctionDef, code: str = '') -> inspect.Signatu\n \n             annotation = ast_unparse(arg.annotation, code) or Parameter.empty\n             params.append(Parameter(arg.arg, Parameter.POSITIONAL_ONLY,\n-                                    default=default, annotation=annotation))\n+                                    default=default if not isinstance(default, Enum) else f\"{default.__class__.__name__}.{default.__name__}\", annotation=annotation))\n \n     for i, arg in enumerate(args.args):\n         if defaults[i + posonlyargs] is Parameter.empty:\n@@ -801,7 +801,7 @@ def signature_from_ast(node: ast.FunctionDef, code: str = '') -> inspect.Signatu\n \n         annotation = ast_unparse(arg.annotation, code) or Parameter.empty\n         params.append(Parameter(arg.arg, Parameter.POSITIONAL_OR_KEYWORD,\n-                                default=default, annotation=annotation))\n+                                default=default if not isinstance(default, Enum) else f\"{default.__class__.__name__}.{default.__name__}\", annotation=annotation))\n \n     if args.vararg:\n         annotation = ast_unparse(args.vararg.annotation, code) or Parameter.empty\n@@ -860,3 +860,4 @@ def getdoc(obj: Any, attrgetter: Callable = safe_getattr,\n             doc = inspect.getdoc(obj)\n \n     return doc\n+from enum import Enum\n"
+  },
+  "sphinx-doc__sphinx-9320": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "sphinx-doc__sphinx-9320",
+    "model_patch": ""
+  },
+  "sphinx-doc__sphinx-9230": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "sphinx-doc__sphinx-9230",
+    "model_patch": "diff --git a/sphinx/ext/autodoc/typehints.py b/sphinx/ext/autodoc/typehints.py\nindex af4b47bb0..12d13ab0d 100644\n--- a/sphinx/ext/autodoc/typehints.py\n+++ b/sphinx/ext/autodoc/typehints.py\n@@ -85,7 +85,7 @@ def modify_field_list(node: nodes.field_list, annotations: Dict[str, str]) -> No\n     fields = cast(Iterable[nodes.field], node)\n     for field in fields:\n         field_name = field[0].astext()\n-        parts = re.split(' +', field_name)\n+        parts = re.split(r\" +\", field_name)\n         if parts[0] == 'param':\n             if len(parts) == 2:\n                 # :param xxx:\n@@ -136,7 +136,7 @@ def augment_descriptions_with_types(\n     has_type = set()  # type: Set[str]\n     for field in fields:\n         field_name = field[0].astext()\n-        parts = re.split(' +', field_name)\n+        parts = re.split(r\" +\", field_name)\n         if parts[0] == 'param':\n             if len(parts) == 2:\n                 # :param xxx:\n"
+  },
+  "sphinx-doc__sphinx-9461": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "sphinx-doc__sphinx-9461",
+    "model_patch": ""
+  },
+  "sphinx-doc__sphinx-9698": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "sphinx-doc__sphinx-9698",
+    "model_patch": ""
+  },
+  "sphinx-doc__sphinx-8269": {
+    "model_name_or_path": "hosted_vllm/nemotron-3.5-bolt-e4b",
+    "instance_id": "sphinx-doc__sphinx-8269",
+    "model_patch": ""
+  }
+}
