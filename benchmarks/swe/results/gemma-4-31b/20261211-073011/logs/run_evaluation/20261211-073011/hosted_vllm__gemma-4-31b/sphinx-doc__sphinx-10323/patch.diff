@@ -1,0 +1,92 @@
+diff --git a/sphinx/directives/code.py b/sphinx/directives/code.py
+index dc44ed314..4d5f894da 100644
+--- a/sphinx/directives/code.py
++++ b/sphinx/directives/code.py
+@@ -138,34 +138,18 @@ class CodeBlock(SphinxDirective):
+         if 'linenos' in self.options or 'lineno-start' in self.options:
+             literal['linenos'] = True
+         literal['classes'] += self.options.get('class', [])
+-        literal['force'] = 'force' in self.options
+-        if self.arguments:
+-            # highlight language specified
+-            literal['language'] = self.arguments[0]
+-        else:
+-            # no highlight language specified.  Then this directive refers the current
+-            # highlight setting via ``highlight`` directive or ``highlight_language``
+-            # configuration.
+-            literal['language'] = self.env.temp_data.get('highlight_language',
+-                                                         self.config.highlight_language)
+-        extra_args = literal['highlight_args'] = {}
+-        if hl_lines is not None:
+-            extra_args['hl_lines'] = hl_lines
++        literal['language'] = self.options.get('language', 'text')
+         if 'lineno-start' in self.options:
+-            extra_args['linenostart'] = self.options['lineno-start']
+-        self.set_source_info(literal)
++            literal['lineno-start'] = self.options['lineno-start']
+ 
+-        caption = self.options.get('caption')
+-        if caption:
+-            try:
+-                literal = container_wrapper(self, literal, caption)
+-            except ValueError as exc:
+-                return [document.reporter.warning(exc, line=self.lineno)]
++        if hl_lines:
++            literal['emphasize-lines'] = hl_lines
+ 
+-        # literal will be note_implicit_target that is linked from caption and numref.
+-        # when options['name'] is provided, it should be primary ID.
+-        self.add_name(literal)
++        if 'caption' in self.options:
++            caption = self.options['caption'] or self.arguments[0]
++            literal = container_wrapper(self, literal, caption)
+ 
++        self.add_name(literal)
+         return [literal]
+ 
+ 
+@@ -212,8 +196,8 @@ class LiteralIncludeReader:
+             raise OSError(__('Include file %r not found or reading it failed') %
+                           filename) from exc
+         except UnicodeError as exc:
+-            raise UnicodeError(__('Encoding %r used for reading included file %r seems to '
+-                                  'be wrong, try giving an :encoding: option') %
++            raise UnicodeError(__('Encoding %r used for reading included file %r seems to be '
++                                  'wrong, try giving an :encoding: option') %
+                                (self.encoding, filename)) from exc
+ 
+     def read(self, location: Tuple[str, int] = None) -> Tuple[str, int]:
+@@ -224,9 +208,9 @@ class LiteralIncludeReader:
+                        self.start_filter,
+                        self.end_filter,
+                        self.lines_filter,
++                       self.dedent_filter,
+                        self.prepend_filter,
+-                       self.append_filter,
+-                       self.dedent_filter]
++                       self.append_filter]
+             lines = self.read_file(self.filename, location=location)
+             for func in filters:
+                 lines = func(lines, location=location)
+@@ -298,12 +282,10 @@ class LiteralIncludeReader:
+                     if inclusive:
+                         if 'lineno-match' in self.options:
+                             self.lineno_start += lineno + 1
+-
+                         return lines[lineno + 1:]
+                     else:
+                         if 'lineno-match' in self.options:
+                             self.lineno_start += lineno
+-
+                         return lines[lineno:]
+ 
+             if inclusive is True:
+@@ -363,7 +345,7 @@ class LiteralIncludeReader:
+ 
+ class LiteralInclude(SphinxDirective):
+     """
+-    Like ``.. include:: :literal:``, but only warns if the include file is
++    Like .. include:: :literal:, but only warns if the include file is
+     not found, and does not raise errors.  Also has several options for
+     selecting what to include.
+     """

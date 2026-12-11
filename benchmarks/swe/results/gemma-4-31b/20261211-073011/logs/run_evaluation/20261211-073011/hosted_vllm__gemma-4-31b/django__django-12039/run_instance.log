@@ -1,0 +1,114 @@
+2026-12-11 08:39:25,056 - INFO - Creating container for django__django-12039...
+2026-12-11 08:39:25,182 - INFO - Container for django__django-12039 created: 5e25beec21996c8789a3d6162fbcd9adfc390c2c4edbb7f61f3151fd017f5619
+2026-12-11 08:39:25,991 - INFO - Container for django__django-12039 started: 5e25beec21996c8789a3d6162fbcd9adfc390c2c4edbb7f61f3151fd017f5619
+2026-12-11 08:39:25,991 - INFO - Intermediate patch for django__django-12039 written to logs/run_evaluation/20261211-073011/hosted_vllm__gemma-4-31b/django__django-12039/patch.diff, now applying to container...
+2026-12-11 08:39:26,055 - INFO - >>>>> Applied Patch:
+Checking patch django/db/backends/ddl_references.py...
+Applied patch django/db/backends/ddl_references.py cleanly.
+
+2026-12-11 08:39:29,235 - INFO - Git diff before:
+diff --git a/django/db/backends/ddl_references.py b/django/db/backends/ddl_references.py
+index 44e49806f8..7f6e240cf2 100644
+--- a/django/db/backends/ddl_references.py
++++ b/django/db/backends/ddl_references.py
+@@ -84,7 +84,13 @@ class Columns(TableColumns):
+     def __str__(self):
+         def col_str(column, idx):
+             try:
+-                return self.quote_name(column) + self.col_suffixes[idx]
++                suffix = self.col_suffixes[idx]
++                if suffix:
++                    # Ensure there is a space before the suffix if it doesn't start with one.
++                    # However, based on the PR, we should just ensure a space exists.
++                    # The simplest is to strip and then join with space.
++                    return f'{self.quote_name(column)} {suffix.strip()}'
++                return self.quote_name(column)
+             except IndexError:
+                 return self.quote_name(column)
+ 
+@@ -112,12 +118,12 @@ class IndexColumns(Columns):
+         def col_str(column, idx):
+             # Index.__init__() guarantees that self.opclasses is the same
+             # length as self.columns.
+-            col = '{} {}'.format(self.quote_name(column), self.opclasses[idx])
++            parts = [self.quote_name(column), self.opclasses[idx]]
+             try:
+-                col = '{} {}'.format(col, self.col_suffixes[idx])
++                parts.append(self.col_suffixes[idx])
+             except IndexError:
+                 pass
+-            return col
++            return ' '.join(p for p in parts if p)
+ 
+         return ', '.join(col_str(column, idx) for idx, column in enumerate(self.columns))
+ 
+@@ -160,9 +166,8 @@ class Statement(Reference):
+     """
+     Statement template and formatting parameters container.
+ 
+-    Allows keeping a reference to a statement without interpolating identifiers
+-    that might have to be adjusted if they're referencing a table or column
+-    that is removed
++    Allows keeping a reference to a statement that might need to be adjusted or
++    discarded within when executing a migration.
+     """
+     def __init__(self, template, **parts):
+         self.template = template
+2026-12-11 08:39:29,235 - INFO - Eval script for django__django-12039 written to logs/run_evaluation/20261211-073011/hosted_vllm__gemma-4-31b/django__django-12039/eval.sh; copying to container...
+2026-12-11 08:39:32,087 - INFO - Test runtime: 2.82 seconds
+2026-12-11 08:39:32,087 - INFO - Test output for django__django-12039 written to logs/run_evaluation/20261211-073011/hosted_vllm__gemma-4-31b/django__django-12039/test_output.txt
+2026-12-11 08:39:32,129 - INFO - Git diff after:
+diff --git a/django/db/backends/ddl_references.py b/django/db/backends/ddl_references.py
+index 44e49806f8..7f6e240cf2 100644
+--- a/django/db/backends/ddl_references.py
++++ b/django/db/backends/ddl_references.py
+@@ -84,7 +84,13 @@ class Columns(TableColumns):
+     def __str__(self):
+         def col_str(column, idx):
+             try:
+-                return self.quote_name(column) + self.col_suffixes[idx]
++                suffix = self.col_suffixes[idx]
++                if suffix:
++                    # Ensure there is a space before the suffix if it doesn't start with one.
++                    # However, based on the PR, we should just ensure a space exists.
++                    # The simplest is to strip and then join with space.
++                    return f'{self.quote_name(column)} {suffix.strip()}'
++                return self.quote_name(column)
+             except IndexError:
+                 return self.quote_name(column)
+ 
+@@ -112,12 +118,12 @@ class IndexColumns(Columns):
+         def col_str(column, idx):
+             # Index.__init__() guarantees that self.opclasses is the same
+             # length as self.columns.
+-            col = '{} {}'.format(self.quote_name(column), self.opclasses[idx])
++            parts = [self.quote_name(column), self.opclasses[idx]]
+             try:
+-                col = '{} {}'.format(col, self.col_suffixes[idx])
++                parts.append(self.col_suffixes[idx])
+             except IndexError:
+                 pass
+-            return col
++            return ' '.join(p for p in parts if p)
+ 
+         return ', '.join(col_str(column, idx) for idx, column in enumerate(self.columns))
+ 
+@@ -160,9 +166,8 @@ class Statement(Reference):
+     """
+     Statement template and formatting parameters container.
+ 
+-    Allows keeping a reference to a statement without interpolating identifiers
+-    that might have to be adjusted if they're referencing a table or column
+-    that is removed
++    Allows keeping a reference to a statement that might need to be adjusted or
++    discarded within when executing a migration.
+     """
+     def __init__(self, template, **parts):
+         self.template = template
+2026-12-11 08:39:32,129 - INFO - Grading answer for django__django-12039...
+2026-12-11 08:39:32,129 - INFO - report: {'django__django-12039': {'patch_is_None': False, 'patch_exists': True, 'patch_successfully_applied': True, 'resolved': True, 'infra_failure': False, 'tests_status': {'FAIL_TO_PASS': {'success': ['test_descending_columns_list_sql (indexes.tests.SchemaIndexesTests)'], 'failure': []}, 'PASS_TO_PASS': {'success': ['test_columns_list_sql (indexes.tests.SchemaIndexesTests)', 'test_index_name (indexes.tests.SchemaIndexesTests)', 'test_index_name_hash (indexes.tests.SchemaIndexesTests)', 'test_index_together (indexes.tests.SchemaIndexesTests)', 'test_index_together_single_list (indexes.tests.SchemaIndexesTests)', 'test_create_index_ignores_opclasses (indexes.tests.SchemaIndexesNotPostgreSQLTests)', 'test_boolean_restriction_partial (indexes.tests.PartialIndexTests)', 'test_integer_restriction_partial (indexes.tests.PartialIndexTests)', 'test_is_null_condition (indexes.tests.PartialIndexTests)', 'test_multiple_conditions (indexes.tests.PartialIndexTests)', 'test_partial_index (indexes.tests.PartialIndexTests)'], 'failure': []}, 'FAIL_TO_FAIL': {'success': [], 'failure': []}, 'PASS_TO_FAIL': {'success': [], 'failure': []}}}}
+Result for django__django-12039: resolved: True
+2026-12-11 08:39:32,129 - INFO - Attempting to stop container sweb.eval.django__django-12039.20261211-073011...
+2026-12-11 08:39:47,608 - INFO - Container sweb.eval.django__django-12039.20261211-073011 stopped successfully.
+2026-12-11 08:39:47,608 - INFO - Attempting to remove container sweb.eval.django__django-12039.20261211-073011...
+2026-12-11 08:39:47,640 - INFO - Container sweb.eval.django__django-12039.20261211-073011 removed successfully.

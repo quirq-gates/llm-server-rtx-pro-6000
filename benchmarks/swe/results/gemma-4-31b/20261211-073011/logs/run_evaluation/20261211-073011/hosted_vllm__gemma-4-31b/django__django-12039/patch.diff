@@ -1,0 +1,47 @@
+diff --git a/django/db/backends/ddl_references.py b/django/db/backends/ddl_references.py
+index 44e49806f8..7f6e240cf2 100644
+--- a/django/db/backends/ddl_references.py
++++ b/django/db/backends/ddl_references.py
+@@ -84,7 +84,13 @@ class Columns(TableColumns):
+     def __str__(self):
+         def col_str(column, idx):
+             try:
+-                return self.quote_name(column) + self.col_suffixes[idx]
++                suffix = self.col_suffixes[idx]
++                if suffix:
++                    # Ensure there is a space before the suffix if it doesn't start with one.
++                    # However, based on the PR, we should just ensure a space exists.
++                    # The simplest is to strip and then join with space.
++                    return f'{self.quote_name(column)} {suffix.strip()}'
++                return self.quote_name(column)
+             except IndexError:
+                 return self.quote_name(column)
+ 
+@@ -112,12 +118,12 @@ class IndexColumns(Columns):
+         def col_str(column, idx):
+             # Index.__init__() guarantees that self.opclasses is the same
+             # length as self.columns.
+-            col = '{} {}'.format(self.quote_name(column), self.opclasses[idx])
++            parts = [self.quote_name(column), self.opclasses[idx]]
+             try:
+-                col = '{} {}'.format(col, self.col_suffixes[idx])
++                parts.append(self.col_suffixes[idx])
+             except IndexError:
+                 pass
+-            return col
++            return ' '.join(p for p in parts if p)
+ 
+         return ', '.join(col_str(column, idx) for idx, column in enumerate(self.columns))
+ 
+@@ -160,9 +166,8 @@ class Statement(Reference):
+     """
+     Statement template and formatting parameters container.
+ 
+-    Allows keeping a reference to a statement without interpolating identifiers
+-    that might have to be adjusted if they're referencing a table or column
+-    that is removed
++    Allows keeping a reference to a statement that might need to be adjusted or
++    discarded within when executing a migration.
+     """
+     def __init__(self, template, **parts):
+         self.template = template

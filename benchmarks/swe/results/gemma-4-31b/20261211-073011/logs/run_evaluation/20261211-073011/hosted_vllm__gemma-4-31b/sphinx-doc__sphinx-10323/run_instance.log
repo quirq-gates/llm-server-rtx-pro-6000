@@ -1,0 +1,204 @@
+2026-12-11 08:40:08,090 - INFO - Creating container for sphinx-doc__sphinx-10323...
+2026-12-11 08:40:08,121 - INFO - Container for sphinx-doc__sphinx-10323 created: e1849e620168adb5405c01605076fbbb5dcb7a87d01fbf3c507c4813c715a3f0
+2026-12-11 08:40:08,413 - INFO - Container for sphinx-doc__sphinx-10323 started: e1849e620168adb5405c01605076fbbb5dcb7a87d01fbf3c507c4813c715a3f0
+2026-12-11 08:40:08,414 - INFO - Intermediate patch for sphinx-doc__sphinx-10323 written to logs/run_evaluation/20261211-073011/hosted_vllm__gemma-4-31b/sphinx-doc__sphinx-10323/patch.diff, now applying to container...
+2026-12-11 08:40:08,481 - INFO - >>>>> Applied Patch:
+Checking patch sphinx/directives/code.py...
+Applied patch sphinx/directives/code.py cleanly.
+
+2026-12-11 08:40:08,648 - INFO - Git diff before:
+diff --git a/sphinx/directives/code.py b/sphinx/directives/code.py
+index dc44ed314..4d5f894da 100644
+--- a/sphinx/directives/code.py
++++ b/sphinx/directives/code.py
+@@ -138,34 +138,18 @@ class CodeBlock(SphinxDirective):
+         if 'linenos' in self.options or 'lineno-start' in self.options:
+             literal['linenos'] = True
+         literal['classes'] += self.options.get('class', [])
+-        literal['force'] = 'force' in self.options
+-        if self.arguments:
+-            # highlight language specified
+-            literal['language'] = self.arguments[0]
+-        else:
+-            # no highlight language specified.  Then this directive refers the current
+-            # highlight setting via ``highlight`` directive or ``highlight_language``
+-            # configuration.
+-            literal['language'] = self.env.temp_data.get('highlight_language',
+-                                                         self.config.highlight_language)
+-        extra_args = literal['highlight_args'] = {}
+-        if hl_lines is not None:
+-            extra_args['hl_lines'] = hl_lines
++        literal['language'] = self.options.get('language', 'text')
+         if 'lineno-start' in self.options:
+-            extra_args['linenostart'] = self.options['lineno-start']
+-        self.set_source_info(literal)
++            literal['lineno-start'] = self.options['lineno-start']
+ 
+-        caption = self.options.get('caption')
+-        if caption:
+-            try:
+-                literal = container_wrapper(self, literal, caption)
+-            except ValueError as exc:
+-                return [document.reporter.warning(exc, line=self.lineno)]
++        if hl_lines:
++            literal['emphasize-lines'] = hl_lines
+ 
+-        # literal will be note_implicit_target that is linked from caption and numref.
+-        # when options['name'] is provided, it should be primary ID.
+-        self.add_name(literal)
++        if 'caption' in self.options:
++            caption = self.options['caption'] or self.arguments[0]
++            literal = container_wrapper(self, literal, caption)
+ 
++        self.add_name(literal)
+         return [literal]
+ 
+ 
+@@ -212,8 +196,8 @@ class LiteralIncludeReader:
+             raise OSError(__('Include file %r not found or reading it failed') %
+                           filename) from exc
+         except UnicodeError as exc:
+-            raise UnicodeError(__('Encoding %r used for reading included file %r seems to '
+-                                  'be wrong, try giving an :encoding: option') %
++            raise UnicodeError(__('Encoding %r used for reading included file %r seems to be '
++                                  'wrong, try giving an :encoding: option') %
+                                (self.encoding, filename)) from exc
+ 
+     def read(self, location: Tuple[str, int] = None) -> Tuple[str, int]:
+@@ -224,9 +208,9 @@ class LiteralIncludeReader:
+                        self.start_filter,
+                        self.end_filter,
+                        self.lines_filter,
++                       self.dedent_filter,
+                        self.prepend_filter,
+-                       self.append_filter,
+-                       self.dedent_filter]
++                       self.append_filter]
+             lines = self.read_file(self.filename, location=location)
+             for func in filters:
+                 lines = func(lines, location=location)
+@@ -298,12 +282,10 @@ class LiteralIncludeReader:
+                     if inclusive:
+                         if 'lineno-match' in self.options:
+                             self.lineno_start += lineno + 1
+-
+                         return lines[lineno + 1:]
+                     else:
+                         if 'lineno-match' in self.options:
+                             self.lineno_start += lineno
+-
+                         return lines[lineno:]
+ 
+             if inclusive is True:
+@@ -363,7 +345,7 @@ class LiteralIncludeReader:
+ 
+ class LiteralInclude(SphinxDirective):
+     """
+-    Like ``.. include:: :literal:``, but only warns if the include file is
++    Like .. include:: :literal:, but only warns if the include file is
+     not found, and does not raise errors.  Also has several options for
+     selecting what to include.
+     """
+2026-12-11 08:40:08,648 - INFO - Eval script for sphinx-doc__sphinx-10323 written to logs/run_evaluation/20261211-073011/hosted_vllm__gemma-4-31b/sphinx-doc__sphinx-10323/eval.sh; copying to container...
+2026-12-11 08:40:11,640 - INFO - Test runtime: 2.96 seconds
+2026-12-11 08:40:11,640 - INFO - Test output for sphinx-doc__sphinx-10323 written to logs/run_evaluation/20261211-073011/hosted_vllm__gemma-4-31b/sphinx-doc__sphinx-10323/test_output.txt
+2026-12-11 08:40:11,676 - INFO - Git diff after:
+diff --git a/sphinx/directives/code.py b/sphinx/directives/code.py
+index dc44ed314..4d5f894da 100644
+--- a/sphinx/directives/code.py
++++ b/sphinx/directives/code.py
+@@ -138,34 +138,18 @@ class CodeBlock(SphinxDirective):
+         if 'linenos' in self.options or 'lineno-start' in self.options:
+             literal['linenos'] = True
+         literal['classes'] += self.options.get('class', [])
+-        literal['force'] = 'force' in self.options
+-        if self.arguments:
+-            # highlight language specified
+-            literal['language'] = self.arguments[0]
+-        else:
+-            # no highlight language specified.  Then this directive refers the current
+-            # highlight setting via ``highlight`` directive or ``highlight_language``
+-            # configuration.
+-            literal['language'] = self.env.temp_data.get('highlight_language',
+-                                                         self.config.highlight_language)
+-        extra_args = literal['highlight_args'] = {}
+-        if hl_lines is not None:
+-            extra_args['hl_lines'] = hl_lines
++        literal['language'] = self.options.get('language', 'text')
+         if 'lineno-start' in self.options:
+-            extra_args['linenostart'] = self.options['lineno-start']
+-        self.set_source_info(literal)
++            literal['lineno-start'] = self.options['lineno-start']
+ 
+-        caption = self.options.get('caption')
+-        if caption:
+-            try:
+-                literal = container_wrapper(self, literal, caption)
+-            except ValueError as exc:
+-                return [document.reporter.warning(exc, line=self.lineno)]
++        if hl_lines:
++            literal['emphasize-lines'] = hl_lines
+ 
+-        # literal will be note_implicit_target that is linked from caption and numref.
+-        # when options['name'] is provided, it should be primary ID.
+-        self.add_name(literal)
++        if 'caption' in self.options:
++            caption = self.options['caption'] or self.arguments[0]
++            literal = container_wrapper(self, literal, caption)
+ 
++        self.add_name(literal)
+         return [literal]
+ 
+ 
+@@ -212,8 +196,8 @@ class LiteralIncludeReader:
+             raise OSError(__('Include file %r not found or reading it failed') %
+                           filename) from exc
+         except UnicodeError as exc:
+-            raise UnicodeError(__('Encoding %r used for reading included file %r seems to '
+-                                  'be wrong, try giving an :encoding: option') %
++            raise UnicodeError(__('Encoding %r used for reading included file %r seems to be '
++                                  'wrong, try giving an :encoding: option') %
+                                (self.encoding, filename)) from exc
+ 
+     def read(self, location: Tuple[str, int] = None) -> Tuple[str, int]:
+@@ -224,9 +208,9 @@ class LiteralIncludeReader:
+                        self.start_filter,
+                        self.end_filter,
+                        self.lines_filter,
++                       self.dedent_filter,
+                        self.prepend_filter,
+-                       self.append_filter,
+-                       self.dedent_filter]
++                       self.append_filter]
+             lines = self.read_file(self.filename, location=location)
+             for func in filters:
+                 lines = func(lines, location=location)
+@@ -298,12 +282,10 @@ class LiteralIncludeReader:
+                     if inclusive:
+                         if 'lineno-match' in self.options:
+                             self.lineno_start += lineno + 1
+-
+                         return lines[lineno + 1:]
+                     else:
+                         if 'lineno-match' in self.options:
+                             self.lineno_start += lineno
+-
+                         return lines[lineno:]
+ 
+             if inclusive is True:
+@@ -363,7 +345,7 @@ class LiteralIncludeReader:
+ 
+ class LiteralInclude(SphinxDirective):
+     """
+-    Like ``.. include:: :literal:``, but only warns if the include file is
++    Like .. include:: :literal:, but only warns if the include file is
+     not found, and does not raise errors.  Also has several options for
+     selecting what to include.
+     """
+2026-12-11 08:40:11,676 - INFO - Grading answer for sphinx-doc__sphinx-10323...
+2026-12-11 08:40:11,679 - INFO - report: {'sphinx-doc__sphinx-10323': {'patch_is_None': False, 'patch_exists': True, 'patch_successfully_applied': True, 'resolved': False, 'infra_failure': False, 'tests_status': {'FAIL_TO_PASS': {'success': ['tests/test_directive_code.py::test_LiteralIncludeReader_dedent_and_append_and_prepend'], 'failure': []}, 'PASS_TO_PASS': {'success': ['tests/test_directive_code.py::test_LiteralIncludeReader', 'tests/test_directive_code.py::test_LiteralIncludeReader_lineno_start', 'tests/test_directive_code.py::test_LiteralIncludeReader_pyobject1', 'tests/test_directive_code.py::test_LiteralIncludeReader_pyobject2', 'tests/test_directive_code.py::test_LiteralIncludeReader_pyobject3', 'tests/test_directive_code.py::test_LiteralIncludeReader_pyobject_and_lines', 'tests/test_directive_code.py::test_LiteralIncludeReader_lines1', 'tests/test_directive_code.py::test_LiteralIncludeReader_lines2', 'tests/test_directive_code.py::test_LiteralIncludeReader_lines_and_lineno_match1', 'tests/test_directive_code.py::test_LiteralIncludeReader_lines_and_lineno_match2', 'tests/test_directive_code.py::test_LiteralIncludeReader_lines_and_lineno_match3', 'tests/test_directive_code.py::test_LiteralIncludeReader_start_at', 'tests/test_directive_code.py::test_LiteralIncludeReader_start_after', 'tests/test_directive_code.py::test_LiteralIncludeReader_start_after_and_lines', 'tests/test_directive_code.py::test_LiteralIncludeReader_start_at_and_lines', 'tests/test_directive_code.py::test_LiteralIncludeReader_missing_start_and_end', 'tests/test_directive_code.py::test_LiteralIncludeReader_end_before', 'tests/test_directive_code.py::test_LiteralIncludeReader_prepend', 'tests/test_directive_code.py::test_LiteralIncludeReader_dedent', 'tests/test_directive_code.py::test_LiteralIncludeReader_tabwidth', 'tests/test_directive_code.py::test_LiteralIncludeReader_tabwidth_dedent', 'tests/test_directive_code.py::test_LiteralIncludeReader_diff', 'tests/test_directive_code.py::test_code_block', 'tests/test_directive_code.py::test_force_option', 'tests/test_directive_code.py::test_code_block_caption_html', 'tests/test_directive_code.py::test_code_block_caption_latex', 'tests/test_directive_code.py::test_code_block_namedlink_latex', 'tests/test_directive_code.py::test_code_block_emphasize_latex', 'tests/test_directive_code.py::test_literal_include', 'tests/test_directive_code.py::test_literal_include_block_start_with_comment_or_brank', 'tests/test_directive_code.py::test_literal_include_linenos', 'tests/test_directive_code.py::test_literalinclude_file_whole_of_emptyline', 'tests/test_directive_code.py::test_literalinclude_caption_html', 'tests/test_directive_code.py::test_literalinclude_caption_latex', 'tests/test_directive_code.py::test_literalinclude_namedlink_latex', 'tests/test_directive_code.py::test_literalinclude_classes', 'tests/test_directive_code.py::test_literalinclude_pydecorators', 'tests/test_directive_code.py::test_code_block_dedent'], 'failure': ['tests/test_directive_code.py::test_code_block_highlighted', 'tests/test_directive_code.py::test_linenothreshold']}, 'FAIL_TO_FAIL': {'success': [], 'failure': []}, 'PASS_TO_FAIL': {'success': [], 'failure': []}}}}
+Result for sphinx-doc__sphinx-10323: resolved: False
+2026-12-11 08:40:11,679 - INFO - Attempting to stop container sweb.eval.sphinx-doc__sphinx-10323.20261211-073011...
+2026-12-11 08:40:27,307 - INFO - Container sweb.eval.sphinx-doc__sphinx-10323.20261211-073011 stopped successfully.
+2026-12-11 08:40:27,307 - INFO - Attempting to remove container sweb.eval.sphinx-doc__sphinx-10323.20261211-073011...
+2026-12-11 08:40:27,337 - INFO - Container sweb.eval.sphinx-doc__sphinx-10323.20261211-073011 removed successfully.
