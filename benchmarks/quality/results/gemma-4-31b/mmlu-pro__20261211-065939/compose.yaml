@@ -1,0 +1,32 @@
+# Serves /data/models/gemma-4-31B-it with vLLM (OpenAI-compatible API) for the benchmarks.
+# Dense 31B, BF16. Context 131,072 tokens (the model allows 262,144): its 58 GB of weights leave little room for the cache; one
+# 262K-token request needs 33 GiB of cache and one 131K request 23.3 GiB, so this model uses 0.92 of GPU memory (others 0.90). Thinking: chat_template_kwargs enable_thinking true / false.
+# Only one model fits on the GPU at a time and all use port 8000, so stop the running one first.
+#   Start: docker compose -f /data/services/gemma-4-31b/compose.yaml up -d
+#   Stop:  docker compose -f /data/services/gemma-4-31b/compose.yaml down
+# MAX_SEQS (default 1024; 2048 does not start at 0.92) caps requests processed at once.
+# API: http://127.0.0.1:8000/v1   model name: gemma-4-31b
+services:
+  vllm:
+    image: vllm/vllm-openai:latest
+    container_name: gemma-4-31b
+    restart: "no"
+    ipc: host
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - /data/models/gemma-4-31B-it:/models/gemma-4-31B-it:ro
+    command:
+      - /models/gemma-4-31B-it
+      - --served-model-name=gemma-4-31b
+      - --gpu-memory-utilization=0.92   # 0.90 left 23.17 GiB of cache, just short of one 131K request
+      - --max-model-len=131072
+      - --max-num-seqs=${MAX_SEQS:-1024}
+      - --language-model-only
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
