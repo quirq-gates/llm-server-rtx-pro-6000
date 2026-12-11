@@ -1,0 +1,30 @@
+diff --git a/sphinx/util/inspect.py b/sphinx/util/inspect.py
+index 15f0d66e2..b03f96280 100644
+--- a/sphinx/util/inspect.py
++++ b/sphinx/util/inspect.py
+@@ -521,10 +521,23 @@ def signature_from_str(signature: str) -> inspect.Signature:
+     params = []
+ 
+     if hasattr(args, "posonlyargs"):
+-        for arg in args.posonlyargs:  # type: ignore
++        # Calculate defaults for positional-only arguments
++        # Defaults are assigned from the rightmost arguments
++        total_non_kwonly = len(args.posonlyargs) + len(args.args)
++        n_defaults = len(args.defaults) if hasattr(args, "defaults") else 0
++        offset = total_non_kwonly - n_defaults
++
++        for i, arg in enumerate(args.posonlyargs):  # type: ignore
++            # Calculate which default applies to this positional-only arg
++            # Defaults go to the last N arguments from the right
++            default_idx = i - offset
++            if 0 <= default_idx < n_defaults:
++                default = ast_unparse(args.defaults[default_idx])  # type: ignore
++            else:
++                default = Parameter.empty
+             annotation = ast_unparse(arg.annotation) or Parameter.empty
+             params.append(Parameter(arg.arg, Parameter.POSITIONAL_ONLY,
+-                                    annotation=annotation))
++                                    default=default, annotation=annotation))
+ 
+     for i, arg in enumerate(args.args):
+         if len(args.args) - i <= len(args.defaults):

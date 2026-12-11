@@ -1,0 +1,50 @@
+                setattr(instance, model._meta.pk.attname, None)
+                return count, {model._meta.label: count}
+
+        with transaction.atomic(using=self.using, savepoint=False):
+            # send pre_delete signals
+            for model, obj in self.instances_with_model():
+                if not model._meta.auto_created:
+                    signals.pre_delete.send(
+                        sender=model, instance=obj, using=self.using
+                    )
+
+            # fast deletes
+            # Combine fast deletes that target the same table using OR conditions
+            # to reduce the number of roundtrips to the database
+            from django.db.models.sql.where import OR
+
+            # Group fast deletes by model
+            fast_deletes_by_model = {}
+            for qs in self.fast_deletes:
+                model = qs.model
+                if model not in fast_deletes_by_model:
+                    fast_deletes_by_model[model] = []
+                fast_deletes_by_model[model].append(qs)
+
+            # For each model, combine the delete queries using OR
+            for model, qs_list in fast_deletes_by_model.items():
+                if len(qs_list) == 1:
+                    # Only one query for this model, execute as-is
+                    count = qs_list[0]._raw_delete(using=self.using)
+                    deleted_counter[model._meta.label] += count
+                else:
+                    # Multiple queries for this model - combine using OR
+                    # Build combined WHERE condition
+                    combined_where = None
+                    for i, qs in enumerate(qs_list):
+                        qs_where = qs.query.where
+                        if combined_where is None:
+                            combined_where = qs_where
+                        else:
+                            combined_where = OR(combined_where, qs_where)
+                    
+                    # Execute combined delete query
+                    query = sql.DeleteQuery(model)
+                    # Build the WHERE clause with the combined conditions
+                    query.where = combined_where
+                    count = query.do_query(query.get_meta().db_table, combined_where, using=self.using)
+                    deleted_counter[model._meta.label] += count
+
+            # update fields
+            for model, instances_for_fieldvalues in self.field_updates.items():

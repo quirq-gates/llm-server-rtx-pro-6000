@@ -1,0 +1,45 @@
+diff --git a/sphinx/domains/cpp.py b/sphinx/domains/cpp.py
+index fe52d881d..5cd11e669 100644
+--- a/sphinx/domains/cpp.py
++++ b/sphinx/domains/cpp.py
+@@ -873,6 +873,24 @@ class ASTCharLiteral(ASTLiteral):
+         else:
+             return self.prefix + "'" + self.data + "'"
+ 
++
++
++class ASTUserDefinedLiteral(ASTLiteral):
++    def __init__(self, suffix: str) -> None:
++        self.suffix = suffix
++
++    def _stringify(self, transform: StringifyTransform) -> str:
++        return self.suffix
++
++    def get_id(self, version: int) -> str:
++        # Generate a unique ID based on the suffix
++        h = hash(self.suffix) % (2**31)
++        return f"LUD{h}E"
++
++    def describe_signature(self, signode: TextElement, mode: str,
++                           env: "BuildEnvironment", symbol: "Symbol") -> None:
++        signode.append(nodes.Text(self.suffix))
++
+     def get_id(self, version: int) -> str:
+         return self.type + str(self.value)
+ 
+@@ -4682,7 +4700,14 @@ class DefinitionParser(BaseParser):
+                 self.fail("Can not handle character literal"
+                           " resulting in multiple decoded characters.")
+ 
+-        # TODO: user-defined lit
++        # user-defined-literal suffix
++        # -> user-defined-literal
++        self.skip_ws()
++        if self.skip_string('_'):
++            # Parse the identifier suffix
++            if self.match(identifier_re):
++                suffix = self.last_match.group()
++                return ASTUserDefinedLiteral(suffix)
+         return None
+ 
+     def _parse_fold_or_paren_expression(self) -> ASTExpression:

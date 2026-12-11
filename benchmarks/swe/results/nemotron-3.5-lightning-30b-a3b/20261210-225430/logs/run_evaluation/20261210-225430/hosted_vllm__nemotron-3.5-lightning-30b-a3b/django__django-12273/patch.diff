@@ -1,0 +1,22 @@
+diff --git a/django/db/models/base.py b/django/db/models/base.py
+index 844c01e95e..4a3928a520 100644
+--- a/django/db/models/base.py
++++ b/django/db/models/base.py
+@@ -841,7 +841,16 @@ class Model(metaclass=ModelBase):
+ 
+         pk_val = self._get_pk_val(meta)
+         if pk_val is None:
+-            pk_val = meta.pk.get_pk_value_on_save(self)
++            # If the object was already in the database (not being added),
++            # setting pk to None means "overwrite the existing object"
++            if not self._state.adding:
++                # Force UPDATE by keeping pk_val as None and
++                # setting force_insert to False
++                # The _do_update method checks filtered.exists() which
++                # will find the existing object by its original pk
++                force_insert = False
++            else:
++                pk_val = meta.pk.get_pk_value_on_save(self)
+             setattr(self, meta.pk.attname, pk_val)
+         pk_set = pk_val is not None
+         if not pk_set and (force_update or update_fields):

@@ -1,0 +1,57 @@
+diff --git a/sphinx/ext/autodoc/typehints.py b/sphinx/ext/autodoc/typehints.py
+index af4b47bb0..c7812cfd4 100644
+--- a/sphinx/ext/autodoc/typehints.py
++++ b/sphinx/ext/autodoc/typehints.py
+@@ -92,11 +92,23 @@ def modify_field_list(node: nodes.field_list, annotations: Dict[str, str]) -> No
+                 arg = arguments.setdefault(parts[1], {})
+                 arg['param'] = True
+             elif len(parts) > 2:
+-                # :param xxx yyy:
+-                name = ' '.join(parts[2:])
+-                arg = arguments.setdefault(name, {})
+-                arg['param'] = True
+-                arg['type'] = True
++                # :param xxx yyy: or :param dict(str, str) opc_meta:
++                # Check if the type annotation contains parentheses (like Dict[str, str])
++                if len(parts) > 2 and ('(' in parts[1] or '[' in parts[1]):
++                    # Type annotation comes first, param name comes after
++                    # Join parts[0] and parts[1] as the type, and parts[2:] as the name
++                    type_part = ' '.join(parts[:2])
++                    name = ' '.join(parts[3:]) if len(parts) > 3 and ('(' in parts[1] or '[' in parts[1]) else ' '.join(parts[2:])
++                    arg = arguments.setdefault(name, {})
++                    arg['param'] = True
++                    arg['type'] = True
++                    # Store the type separately if needed
++                else:
++                    # :param xxx yyy:
++                    name = ' '.join(parts[3:]) if len(parts) > 3 and ('(' in parts[1] or '[' in parts[1]) else ' '.join(parts[2:])
++                    arg = arguments.setdefault(name, {})
++                    arg['param'] = True
++                    arg['type'] = True
+         elif parts[0] == 'type':
+             name = ' '.join(parts[1:])
+             arg = arguments.setdefault(name, {})
+@@ -142,10 +154,19 @@ def augment_descriptions_with_types(
+                 # :param xxx:
+                 has_description.add(parts[1])
+             elif len(parts) > 2:
+-                # :param xxx yyy:
+-                name = ' '.join(parts[2:])
+-                has_description.add(name)
+-                has_type.add(name)
++                # :param xxx yyy: or :param dict(str, str) opc_meta:
++                # Check if the type annotation contains parentheses (like Dict[str, str])
++                if len(parts) > 2 and ('(' in parts[1] or '[' in parts[1]):
++                    # Type annotation comes first, param name comes after
++                    # Join parts[0] and parts[1] as the type, and parts[2:] as the name
++                    name = ' '.join(parts[3:]) if len(parts) > 3 and ('(' in parts[1] or '[' in parts[1]) else ' '.join(parts[2:])
++                    has_description.add(name)
++                    has_type.add(name)
++                else:
++                    # :param xxx yyy:
++                    name = ' '.join(parts[3:]) if len(parts) > 3 and ('(' in parts[1] or '[' in parts[1]) else ' '.join(parts[2:])
++                    has_description.add(name)
++                    has_type.add(name)
+         elif parts[0] == 'type':
+             name = ' '.join(parts[1:])
+             has_type.add(name)

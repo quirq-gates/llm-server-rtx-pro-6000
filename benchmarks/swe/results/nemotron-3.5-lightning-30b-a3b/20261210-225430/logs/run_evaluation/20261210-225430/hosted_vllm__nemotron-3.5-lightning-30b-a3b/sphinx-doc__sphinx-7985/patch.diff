@@ -1,0 +1,39 @@
+diff --git a/sphinx/builders/linkcheck.py b/sphinx/builders/linkcheck.py
+index dd5317087..3391cb149 100644
+--- a/sphinx/builders/linkcheck.py
++++ b/sphinx/builders/linkcheck.py
+@@ -213,7 +213,33 @@ class CheckExternalLinksBuilder(Builder):
+             if len(uri) == 0 or uri.startswith(('#', 'mailto:', 'ftp:')):
+                 return 'unchecked', '', 0
+             elif not uri.startswith(('http:', 'https:')):
+-                return 'local', '', 0
++                # Check if it's a local link by trying to resolve it
++                # Local links are checked for existence
++                try:
++                    filename = self.env.doc2path(docname, None)
++                    # Try to resolve the local link relative to the doc
++                    import os
++                    # Handle both absolute and relative paths
++                    if os.path.isabs(uri) or uri.startswith('/'):
++                        # Absolute path or root-relative
++                        if os.path.exists(uri):
++                            return 'working', '', 0
++                        else:
++                            return 'broken', f'Local link not found: {uri}', 0
++                    else:
++                        # Relative path - resolve relative to the document's directory
++                        doc_dir = os.path.dirname(filename)
++                        full_path = os.path.join(doc_dir, uri)
++                        if os.path.exists(full_path):
++                            return 'working', '', 0
++                        else:
++                            # Also try with .rst extension
++                            if os.path.exists(full_path + '.rst'):
++                                return 'working', '', 0
++                            return 'broken', f'Local link not found: {uri}', 0
++                except Exception:
++                    # If we can't resolve it, treat as broken
++                    return 'broken', f'Cannot resolve local link: {uri}', 0
+             elif uri in self.good:
+                 return 'working', 'old', 0
+             elif uri in self.broken:

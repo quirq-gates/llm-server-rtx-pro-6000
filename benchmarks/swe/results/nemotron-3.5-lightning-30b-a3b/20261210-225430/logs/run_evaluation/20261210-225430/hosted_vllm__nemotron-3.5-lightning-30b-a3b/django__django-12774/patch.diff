@@ -1,0 +1,30 @@
+        """
+        Return a dictionary mapping each of the given IDs to the object with
+        that ID. If `id_list` isn't provided, evaluate the entire QuerySet.
+        """
+        assert not self.query.is_sliced, \
+            "Cannot use 'limit' or 'offset' with in_bulk"
+        if field_name != 'pk':
+            field = self.model._meta.get_field(field_name)
+            # Check if the field is unique via unique=True or UniqueConstraint
+            is_unique = field.unique
+            if not is_unique:
+                # Check if any UniqueConstraint makes this field unique
+                for constraint in self.model._meta.constraints:
+                    if isinstance(constraint, UniqueConstraint) and field_name in constraint.fields:
+                        is_unique = True
+                        break
+            if not is_unique:
+                raise ValueError("in_bulk()'s field_name must be a unique field but %r isn't." % field_name)
+        if id_list is not None:
+            if not id_list:
+                return {}
+            filter_key = '{}__in'.format(field_name)
+            batch_size = connections[self.db].features.max_query_params
+            id_list = tuple(id_list)
+            # If the database has a limit on the number of query parameters
+            # (e.g. SQLite), retrieve objects in batches if necessary.
+            if batch_size and batch_size < len(id_list):
+                qs = ()
+                for offset in range(0, len(id_list), batch_size):
+                    batch = id_list[offset:offset + batch_size]

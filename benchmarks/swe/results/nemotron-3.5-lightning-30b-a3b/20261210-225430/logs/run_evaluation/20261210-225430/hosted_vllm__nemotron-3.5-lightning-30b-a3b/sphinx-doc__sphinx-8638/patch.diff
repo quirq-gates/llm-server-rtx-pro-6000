@@ -1,0 +1,83 @@
+diff --git a/sphinx/domains/python.py b/sphinx/domains/python.py
+index 000e2e8d3..c18d8a100 100644
+--- a/sphinx/domains/python.py
++++ b/sphinx/domains/python.py
+@@ -1129,7 +1129,7 @@ class PythonDomain(Domain):
+         and/or classname.  Returns a list of (name, object entry) tuples.
+         """
+         # skip parens
+-        if name[-2:] == '()':
++        if name[-2:] == "()":
+             name = name[:-2]
+ 
+         if not name:
+@@ -1145,18 +1145,18 @@ class PythonDomain(Domain):
+                 objtypes = self.objtypes_for_role(type)
+             if objtypes is not None:
+                 if modname and classname:
+-                    fullname = modname + '.' + classname + '.' + name
++                    fullname = modname + "." + classname + "." + name
+                     if fullname in self.objects and self.objects[fullname].objtype in objtypes:
+                         newname = fullname
+                 if not newname:
+-                    if modname and modname + '.' + name in self.objects and \
+-                       self.objects[modname + '.' + name].objtype in objtypes:
+-                        newname = modname + '.' + name
++                    if modname and modname + "." + name in self.objects and \
++                       self.objects[modname + "." + name].objtype in objtypes:
++                        newname = modname + "." + name
+                     elif name in self.objects and self.objects[name].objtype in objtypes:
+                         newname = name
+                     else:
+                         # "fuzzy" searching mode
+-                        searchname = '.' + name
++                        searchname = "." + name
+                         matches = [(oname, self.objects[oname]) for oname in self.objects
+                                    if oname.endswith(searchname) and
+                                    self.objects[oname].objtype in objtypes]
+@@ -1164,20 +1164,37 @@ class PythonDomain(Domain):
+             # NOTE: searching for exact match, object type is not considered
+             if name in self.objects:
+                 newname = name
+-            elif type == 'mod':
++            elif type == "mod":
+                 # only exact matches allowed for modules
+                 return []
+-            elif classname and classname + '.' + name in self.objects:
+-                newname = classname + '.' + name
+-            elif modname and modname + '.' + name in self.objects:
+-                newname = modname + '.' + name
++            elif classname and classname + "." + name in self.objects:
++                newname = classname + "." + name
++            elif modname and modname + "." + name in self.objects:
++                newname = modname + "." + name
+             elif modname and classname and \
+-                    modname + '.' + classname + '.' + name in self.objects:
+-                newname = modname + '.' + classname + '.' + name
++                    modname + "." + classname + "." + name in self.objects:
++                newname = modname + "." + classname + "." + name
++
++        # If we have a py:class context, prefer objects within that class
++        # to avoid linking instance variables to global variables with the same name
++        if newname is None and "py:class" in env.ref_context:
++            py_class = env.ref_context["py:class"]
++            if py_class:
++                # Try to find the object within the class context
++                if modname and py_class:
++                    fullname = modname + "." + py_class + "." + name
++                    if fullname in self.objects:
++                        newname = fullname
++                if newname is None and py_class + "." + name in self.objects:
++                    newname = py_class + "." + name
++                if newname is None and name in self.objects:
++                    # Check if there is a class-specific object; if so, prefer that
++                    if not (py_class and py_class + "." + name in self.objects):
++                        newname = name
++
+         if newname is not None:
+             matches.append((newname, self.objects[newname]))
+         return matches
+-
+     def resolve_xref(self, env: BuildEnvironment, fromdocname: str, builder: Builder,
+                      type: str, target: str, node: pending_xref, contnode: Element
+                      ) -> Element:
