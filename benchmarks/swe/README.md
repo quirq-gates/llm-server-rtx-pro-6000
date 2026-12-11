@@ -111,17 +111,28 @@ Each folder has its own `README.md` with the score, a row per task and links to 
 | Model | Run | Mode | Resolved | Agent time | What the failures were |
 |---|---|---|---|---|---|
 | Qwen4-35B-A3B | [20261209-003133](results/qwen4-35b-a3b/20261209-003133/) | text | **35 of 50 (70%)** | 43 min | 10 patches failed the tests; 5 tasks ended after 3 badly formatted replies in a row |
+| Gemma-4-31B | [20261211-073011](results/gemma-4-31b/20261211-073011/) | text | **27 of 50 (54%)** | 69 min | 15 patches failed the tests, 2 did not apply, 6 no patch; the fewest steps of any model (median 17.5) |
+| Inkling-2-Mini (thinking on) | [20261209-230442](results/inkling-2-mini/20261209-230442/) | text | **21 of 50 (42%)** | 127 min | 10 patches failed the tests; 19 no patch, mostly on format (114 rejected replies) |
+| Devstral-Small-2-24B | [20261210-040231](results/devstral-small-2-24b/20261210-040231/) | text | **21 of 50 (42%)** | 182 min | mostly real misses: 22 patches failed the tests, 2 did not apply, 4 no patch, 1 not graded |
 | Qwen3.5-9B | [20261209-123935](results/qwen3.5-9b/20261209-123935/) | text | **17 of 50 (34%)** | 35 min | mostly real misses: 26 patches failed the tests, 6 did not apply, 1 no patch |
 | Qwen3.5-4B | [20261209-155303](results/qwen3.5-4b/20261209-155303/) | text | **17 of 50 (34%)** | 30 min | real misses: 28 patches failed the tests, 2 did not apply, 3 no patch |
 | Gemma-4-26B-A4B | [20261209-113113](results/gemma-4-26b-a4b/20261209-113113/) | text | **17 of 50 (34%)** | 63 min | 17 patches failed the tests; 16 tasks ended without a patch, 13 of them on format |
+| GLM-4.7-Flash (thinking on) | [20261210-110257](results/glm-4.7-flash/20261210-110257/) | text | **15 of 50 (30%)** | 228 min | mostly real misses: 27 patches failed the tests, 4 did not apply, 4 no patch |
 | Qwen3.6-35B-A3B-FP8 | [20261209-111450](results/qwen3.6-35b-a3b-fp8/20261209-111450/) | text | **14 of 50 (28%)** | 12 min | 29 tasks ended without a patch, all on format: it often writes ` ```bash ` instead of ` ```mswea_bash_command ` |
 | gpt-oss-120b | [20261209-102656](results/gpt-oss-120b/20261209-102656/) | text | **12 of 50 (24%)** | 39 min | 30 without a patch, 27 of them on format: several commands per reply, literal `\n` instead of line breaks |
+| Nemotron-3.5-Lightning-30B-A3B (thinking on) | [20261210-225430](results/nemotron-3.5-lightning-30b-a3b/20261210-225430/) | text | **9 of 50 (18%)** | 70 min | 18 patches failed the tests, 11 did not apply, 12 no patch |
+| Gemma-4-12B | [20261210-194530](results/gemma-4-12b/20261210-194530/) | text | **6 of 50 (12%)** | 115 min | 21 no patch (219 rejected replies, the most of any model), 15 failed the tests, 8 did not apply |
+| Nemotron-3.5-Bolt-E4B | [20261210-170322](results/nemotron-3.5-bolt-e4b/20261210-170322/) | text | **5 of 50 (10%)** | 8 min | 17 patches failed the tests, 11 did not apply, 16 no patch, 1 not graded; gives up after a few steps |
 | phonellm-mini-alpha-2 | [20261209-151610](results/phonellm-mini-alpha-2/20261209-151610/) | text | **3 of 50 (6%)** | 32 min | 19 patches did not apply, 16 failed the tests, 12 no patch (9 submitted nothing, 2 on format, 1 ran past its context window) |
+| Gemma-4-E4B | [20261210-155749](results/gemma-4-e4b/20261210-155749/) | text | **2 of 50 (4%)** | 8 min | 26 no patch (it submits early, median 10.5 steps), 13 failed the tests, 9 did not apply |
 | gpt-oss-20b | [20261209-110852](results/gpt-oss-20b/20261209-110852/) | text | **1 of 50 (2%)** | 1 min | 49 without a patch: it answers with its trained tool call (`{"cmd":["bash","-lc",...]}`), which the server puts in the reasoning field, so the reply is empty |
 
 **Most of the spread is format, not coding.** In text mode a task ends after 3 rejected replies in
 a row, so a model that does not copy the ` ```mswea_bash_command ` block exactly loses tasks it
 never really attempted. Qwen3.5-9B, Qwen3.5-4B and phonellm-mini are the models whose failures are almost all real attempts.
+Devstral and GLM-4.7-Flash are the same among the models added on 2026-12-10. Gemma-4-31B, second only to
+Qwen4, solves its tasks in the fewest steps (median 17.5) and spent 69 min on all 50 although it is the
+slowest model per token here.
 
 **Tool-calling mode for gpt-oss** (`MODE=tools`, a `bash` tool through the API, servers in
 [`servers/`](servers/)) failed its 2-task smoke test on both models
